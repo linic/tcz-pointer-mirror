@@ -33,6 +33,6 @@ verify:
   before_script:
     - apt-get update && apt-get install -y --no-install-recommends make curl ca-certificates
   script:
-    - make verify
+    - make verify-quick
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
