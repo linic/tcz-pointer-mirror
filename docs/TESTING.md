@@ -11,7 +11,7 @@ without root, and without a GitHub or GitLab account.
 | Command | Where | Time | What's real, what's fake |
 |---|---|---|---|
 | `make check` | here | 2 s | `shellcheck -x -s sh` on every script |
-| `make test` | here | 15 s | real tools, `scan.sh` with git and gpgv, and `tcz-pointer-fetch` under `busybox sh`; fake hosts and publishers over http |
+| `make test` | here | 20 s | real tools, `scan.sh` with git and gpgv, and `tcz-pointer-fetch` under `busybox sh`; fake hosts and publishers over http; then `tools/push.sh` against local bare repositories |
 | `make test-qemu` | official Tiny Core 17.1 in QEMU | ~1.5 min | real `tce-load`, busybox wget, openssl, https; fake hosts |
 | `make test-real` | same | ~1.5 min | real repo.tinycorelinux.net, github.com, gitlab.com |
 
@@ -106,6 +106,22 @@ pointer for a target the machine doesn't run, the mirror list
 
 The tests check themselves: with the hash comparison in `tcz-pointer-fetch`
 disabled on purpose, the failover and bad-`.part` tests fail.
+
+## The push (tests/push/run.sh)
+
+`make test` runs it after the host tests: 48 checks of `tools/push.sh`
+and `make push`, with two local bare repositories as GitLab and GitHub
+(git reaches them at their https and SSH addresses through
+`insteadOf`) and stand-ins for glab and gh. What it refuses with
+nothing changed (no URL, an odd one, a detached HEAD, a folder of a
+larger repository, an origin that's neither project, missing projects
+without `--create`, glab not signed in); `--create` from a clone of a
+bundle (both made, the bundle's remote kept as `bundle`, both hosts at
+HEAD); a plain `git push` reaching both; one host refusing, then the
+next run finishing; an origin cloned from either project; SSH
+addresses; a private project; one host only; and `make push` with and
+without `CREATE=yes`. The same checks as tcz-kit's for its `tcz-push`,
+but for the kit's submodule.
 
 ## make test-qemu (tests/qemu/run.sh)
 

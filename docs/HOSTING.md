@@ -74,11 +74,25 @@ Then, in `repos`, a line per trusted project (the file says the
 format), and each publisher's GPG public key in `publishers/`, taken
 from the publisher.
 
+## Both projects, once
+
+`MIRROR_GITLAB` and `MIRROR_GITHUB` in `config.mk` name them. With glab
+and gh signed in:
+
+```sh
+make push CREATE=yes
+```
+
+`tools/push.sh` creates each project that isn't there, public, gives
+`origin` both as push addresses (so a plain `git push` reaches both),
+pushes, then asks each host which commit it has. Without `CREATE=yes`
+it stops when a project is missing, with nothing changed, since a
+typo in `config.mk` looks the same. It's a copy of tcz-kit's
+`tcz-push`, which packages use. Then Pages, once on each host:
+
 ## GitLab
 
-1. Create a **public** project, `linichotmailca/tcz-pointer-mirror`,
-   and push this repository to it (a remote named `gitlab`, the first
-   in `SITE_REMOTES`).
+1. The project, `linichotmailca/tcz-pointer-mirror`, public.
 2. `.gitlab-ci.yml` publishes `site/` on GitLab Pages on every push to
    the default branch that changes it. In *Deploy > Pages*, turn off
    "Use unique domain" to get
@@ -91,8 +105,7 @@ No token and no CI variable: the pipeline only copies files.
 
 ## GitHub
 
-1. Create a **public** repository, `linic/tcz-pointer-mirror`, and
-   push this one to it (a remote named `github`).
+1. The repository, `linic/tcz-pointer-mirror`, public.
 2. *Settings > Pages > Build and deployment > Source*: **GitHub
    Actions**. The `Pages` workflow publishes `site/` on every push that
    changes it, at `https://linic.github.io/tcz-pointer-mirror/`.
@@ -100,11 +113,6 @@ No token and no CI variable: the pipeline only copies files.
    workflow runs on every push.
 
 No secret here either.
-
-```sh
-git remote add gitlab git@gitlab.com:linichotmailca/tcz-pointer-mirror.git
-git remote add github git@github.com:linic/tcz-pointer-mirror.git
-```
 
 **Custom domain** (optional): in *Settings > Pages*, set the domain and
 keep a `CNAME` DNS record to `linic.github.io`. Then use that URL in

@@ -12,6 +12,7 @@
 #   make keygen KEY=~/.config/tcz-pointer-mirror/key.pem   once
 #   export MIRROR_KEY=~/.config/tcz-pointer-mirror/key.pem
 #   make scan             read the releases, write site/
+#   make push CREATE=yes  once: create both projects, public, and push
 #   make publish-site     commit site/, push it to both hosts
 #   make verify           check every URL of every pointer
 #
@@ -29,7 +30,7 @@ BUILD    = build
 # The targets site/ has trees for: site/TARGET/17.x/x86/tcz.
 TREES    = $(patsubst $(SITE)/%/$(TCZ_SUB),%,$(wildcard $(SITE)/*/$(TCZ_SUB)))
 
-.PHONY: all help scan dbs verify verify-quick publish-site keygen check test test-qemu test-real clean
+.PHONY: all help scan dbs verify verify-quick push publish-site keygen check test test-qemu test-real clean
 
 all: help
 
@@ -54,17 +55,20 @@ verify: ## Download every URL of every pointer and check it
 verify-quick: ## Only check that every URL answers with the right size
 	$(foreach t,$(TREES),tools/verify-site.sh --quick $(SITE)/$(t)/$(TCZ_SUB) &&) true
 
-publish-site: verify-quick ## Commit site/ and push it to SITE_REMOTES
+push: ## Push the branch to MIRROR_GITLAB and MIRROR_GITHUB, and check each has it (CREATE=yes makes those missing, public)
+	tools/push.sh $(if $(filter yes,$(CREATE)),--create) '$(MIRROR_GITLAB)' '$(MIRROR_GITHUB)'
+
+publish-site: verify-quick ## Commit site/ and push it to both projects (make push)
 	git add -A $(SITE)
 	git diff --cached --quiet -- $(SITE) || git commit -m "Site: scanned" -- $(SITE)
-	$(foreach r,$(SITE_REMOTES),git push $(r) HEAD &&) true
+	$(MAKE) push
 
 keygen: ## Make the mirror's key: make keygen KEY=~/.config/tcz-pointer-mirror/key.pem
 	@test -n "$(KEY)" || { echo "Set KEY, e.g. make keygen KEY=$$HOME/.config/tcz-pointer-mirror/key.pem"; exit 1; }
 	tools/keygen.sh $(KEY)
 
 check: ## shellcheck every script
-	shellcheck -x -s sh tools/*.sh tests/*.sh tests/host/*.sh tests/qemu/*.sh tests/qemu/guest/*.sh
+	shellcheck -x -s sh tools/*.sh tests/*.sh tests/host/*.sh tests/push/*.sh tests/qemu/*.sh tests/qemu/guest/*.sh
 
 # The tests need the client: a clone of tcz-pointer-fetch-tcz.
 CLIENT_DIR ?= ../tcz-pointer-fetch-tcz
@@ -75,6 +79,7 @@ $(CLIENT_FILES):
 
 test: $(CLIENT_FILES) ## Fast tests on this machine (fake GitHub/GitLab, busybox)
 	tests/host/run.sh
+	tests/push/run.sh
 
 test-qemu: $(CLIENT_FILES) ## Full test: official Tiny Core 17.x in QEMU, fake hosts
 	tests/qemu/run.sh

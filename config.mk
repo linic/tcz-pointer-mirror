@@ -33,6 +33,8 @@ MIRROR_KEY ?=
 CLIENTS_GITLAB = https://gitlab.com/linichotmailca
 CLIENTS_GITHUB = https://github.com/linic
 
-# make publish-site pushes the scanned site/ to each of these git
-# remotes; each host's Pages job then publishes it.
-SITE_REMOTES = gitlab github
+# This repository's two projects. make push (and make publish-site,
+# once site/ is committed) puts the branch on both, through origin's
+# two push addresses; each host's Pages job then publishes site/.
+MIRROR_GITLAB = https://gitlab.com/linichotmailca/tcz-pointer-mirror
+MIRROR_GITHUB = https://github.com/linic/tcz-pointer-mirror

@@ -112,6 +112,7 @@ sudo apt install git gnupg curl openssl squashfs-tools
 make keygen KEY=~/.config/tcz-pointer-mirror/key.pem
 export MIRROR_KEY=~/.config/tcz-pointer-mirror/key.pem
 gpg --armor --export YOUR_KEY_ID > publishers/linic.asc     # commit it
+make push CREATE=yes   # both projects (config.mk), created public if they aren't there, then pushed
 ```
 
 The key's public half, `key.pem.pub`, goes to pointer-mirrors-tcz as
@@ -200,7 +201,7 @@ tested, is in [docs/TESTING.md](docs/TESTING.md).
 ## Repository layout
 
 ```
-config.mk                 the mirror's URLs, keys, remotes, versions: the only settings
+config.mk                 the mirror's URLs, its two projects, the clients' hosts: the only settings
 repos                     the trusted projects, keys and names
 publishers/               the publishers' GPG public keys
 Makefile                  make scan, publish-site, verify, test, ... (make help)
@@ -215,6 +216,7 @@ tools/                    the mirror's side (Debian, POSIX sh)
   make-index-html.sh      each tree's page
   verify-site.sh          download every URL of every pointer, check it
   keygen.sh               the mirror's Ed25519 key
+  push.sh                 the branch to both projects (make push), checked on each
 site/                     what GitLab Pages and GitHub Pages serve: the trees, index.html
 tests/                    fake hosts, host tests, QEMU tests
 docs/                     DESIGN, POINTER-FORMAT, CLIENT, HOSTING, LEARN, TESTING
