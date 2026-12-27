@@ -30,7 +30,7 @@ BUILD    = build
 # The targets site/ has trees for: site/TARGET/17.x/x86/tcz.
 TREES    = $(patsubst $(SITE)/%/$(TCZ_SUB),%,$(wildcard $(SITE)/*/$(TCZ_SUB)))
 
-.PHONY: all help scan dbs verify verify-quick push publish-site keygen check test test-qemu test-real clean
+.PHONY: all help scan dbs verify verify-quick push publish-site keygen check test test-qemu test-real video clean
 
 all: help
 
@@ -68,7 +68,7 @@ keygen: ## Make the mirror's key: make keygen KEY=~/.config/tcz-pointer-mirror/k
 	tools/keygen.sh $(KEY)
 
 check: ## shellcheck every script
-	shellcheck -x -s sh tools/*.sh tests/*.sh tests/host/*.sh tests/push/*.sh tests/qemu/*.sh tests/qemu/guest/*.sh
+	shellcheck -x -s sh tools/*.sh tests/*.sh tests/host/*.sh tests/push/*.sh tests/qemu/*.sh tests/qemu/guest/*.sh tests/video/*.sh
 
 # The tests need the client: a clone of tcz-pointer-fetch-tcz.
 CLIENT_DIR ?= ../tcz-pointer-fetch-tcz
@@ -86,6 +86,13 @@ test-qemu: $(CLIENT_FILES) ## Full test: official Tiny Core 17.x in QEMU, fake h
 
 test-real: $(CLIENT_FILES) ## Download real GitHub and GitLab files inside Tiny Core
 	tests/qemu/run.sh real
+
+# make video needs tcz-kit's QEMU tools: a clone of tcz-kit.
+KIT_DIR ?= ../tcz-kit
+export KIT_DIR
+
+video: ## A video of a new user installing from the live mirror, typed in Tiny Core: build/video.mp4
+	tests/video/run.sh
 
 clean: ## Remove build/ and the tests' output
 	rm -rf $(BUILD) tests/out

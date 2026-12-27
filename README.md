@@ -194,9 +194,18 @@ make test-real                      # the client against the real GitHub, GitLab
 tail -n 1 ../test.log; grep 'passed' ../qemu.log
 ```
 
+And a video of a new user installing from the live mirror, typed in
+Tiny Core (it needs ffmpeg and a clone of tcz-kit next to this
+repository, or `KIT_DIR=`):
+
+```sh
+make video                          # build/video.mp4
+```
+
 The last time: `make check` clean, 52 host checks and 16 QEMU checks
-passed, `make test-real` 8 of 8. What each test covers, and what isn't
-tested, is in [docs/TESTING.md](docs/TESTING.md).
+passed, `make test-real` 8 of 8, and `make video` passed every check
+of its guest, a video of about 6 minutes. What each test covers, and
+what isn't tested, is in [docs/TESTING.md](docs/TESTING.md).
 
 ## Repository layout
 
@@ -218,7 +227,7 @@ tools/                    the mirror's side (Debian, POSIX sh)
   keygen.sh               the mirror's Ed25519 key
   push.sh                 the branch to both projects (make push), checked on each
 site/                     what GitLab Pages and GitHub Pages serve: the trees, index.html
-tests/                    fake hosts, host tests, QEMU tests
+tests/                    fake hosts, host tests, QEMU tests, the video
 docs/                     DESIGN, POINTER-FORMAT, CLIENT, HOSTING, LEARN, TESTING
 .github/workflows/        Pages, daily verify, tests
 .gitlab-ci.yml            GitLab Pages, daily verify

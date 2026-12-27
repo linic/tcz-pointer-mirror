@@ -214,16 +214,68 @@ switched off for them. The network this ran on intercepts https with
 its own certificate authority, so the run used `EXTRA_CA=` to make the
 guest trust it; on an ordinary connection, leave it out.
 
+## make video (tests/video/run.sh)
+
+A new user installing from the live mirror, typed in Tiny Core, as a
+video: `build/video.mp4`, with a chapter for each step. Stock Tiny
+Core 17.1 boots on an emulated Pentium II, and each command is typed
+at tc's prompt on the first screen, a key at a time:
+
+1. `tce-load -wi openssl ca-certificates lynx`, from the official
+   mirror;
+2. lynx on the GitLab Pages copy, then on the GitHub Pages copy, a
+   few pages of each;
+3. `lynx -dump` of each copy into a file, and `cmp` of the two;
+4. `sed` and `grep` pick the commands out of the page into
+   `install.sh`: the "From GitLab" way for both clients, then step 3's
+   `tce-load -i` and `/opt/tcemirror` lines. `filetool.sh -b` is left
+   out: the machine boots with `norestore`, so there's nowhere to save;
+5. `sh install.sh`;
+6. `tcz-pointer-fetch --mirrors`, `tce-load -wi gurk` (through its
+   pointer) and `gurk --version`.
+
+It's a test too: the guest's script, `tests/video/guest.sh`, checks
+what each step left (lynx loaded, both copies' pages the same and
+holding step 3, two `md5sum -c` lines in `install.sh`, both clients
+loaded, `/opt/tcemirror` set, gurk installed) and fails otherwise. A
+failed run still gets its video, whole, ending where it stopped.
+
+It uses tcz-kit's tools, the ones its `make qemu-video` uses:
+`bin/tcz-qemu` boots the machine, types the keys the guest asks for on
+its second serial port (`guest/tcz-keys.sh`) and takes a picture of
+the screen 8 times a second; `bin/tcz-video` makes the MP4. So it needs
+a clone of tcz-kit next to this repository (or `KIT_DIR=`), ffmpeg,
+and the internet: the official mirror, both Pages sites, and the
+releases on gitlab.com and github.com.
+
+The guest's script can't read a typed command's exit status, since the
+command runs on tty1, not under the script: it waits until tty1's
+shell has no child process left, then checks the files the command
+made.
+
+On a network that intercepts https with its own CA, `EXTRA_CA=` makes
+the guest trust it, after ca-certificates is loaded. Such a proxy can
+also answer lynx's HTTP/1.0 with "426 Upgrade Required", so with
+`EXTRA_CA=` lynx asks for HTTP/1.1 too (`HTTP_PROTOCOL:1.1` in a copy
+of lynx.cfg). Neither is typed, so the video shows what a user types
+on an ordinary connection.
+
+```
+== the end
+video.sh: done
+exit status: 0
+```
+
 ## Not tested
 
-- **A scan of real releases**: `git ls-remote` against gitlab.com and
-  github.com, and their release links' redirects, were exercised
-  against the fakes only. The URL formats are the ones the real test
-  downloaded from.
+- **A scan of real releases, here**: `git ls-remote` against
+  gitlab.com and github.com, and their release links' redirects, are
+  exercised against the fakes. The live site that `make video` reads
+  was written by `make scan` from the real releases.
 - **A real machine.** The CPU model is a Pentium II, but the
   emulated machine is faster, and has an e1000 network card.
-- **GitHub Pages and GitLab Pages themselves** (the workflows passed
-  `actionlint`; the GitLab file is plain YAML).
+- **GitHub Pages and GitLab Pages, in the tests**: `make video` reads
+  both live sites, but `make test` and `make test-qemu` don't.
 - **The graphical Apps browser**, and `provides.sh` and
   `depends-on.sh` running in Tiny Core: their patched lines are
   checked against 17.1's scripts, and the merged `provides.db.gz` in
@@ -241,6 +293,7 @@ sudo apt install shellcheck busybox-static squashfs-tools python3 openssl curl \
   git gnupg qemu-system-x86 e2fsprogs cpio
 make check test test-qemu
 make test-real          # needs the internet
+make video              # needs the internet, ffmpeg and a clone of tcz-kit
 ```
 
 Output goes to `tests/out/` (`make clean` removes it). The QEMU
