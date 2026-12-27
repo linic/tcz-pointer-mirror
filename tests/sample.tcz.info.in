@@ -1,0 +1,11 @@
+Title:          @TITLE@
+Description:    A sample extension for the tcz-pointer-mirror tests
+Version:        @VERSION@
+Author:         tcz-pointer-mirror tests
+Original-site:  https://github.com/linic/tcz-pointer-mirror
+Copying-policy: GPL-2.0-or-later
+Size:           @SIZE@
+Extension_by:   linic@hotmail.ca
+Tags:           test sample
+Comments:       Made by tests/lib.sh.
+@CHANGELOG@

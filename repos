@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-FileCopyrightText: 2026 linic <linic@hotmail.ca>
+#
+# The projects whose releases this mirror trusts, one a line:
+#
+#   HOST URL KEY NAMES TARGET
+#
+#   HOST    gitlab or github: how its release links are spelled
+#   URL     the project, without .git
+#   KEY     the publisher's GPG public key, a file in publishers/
+#   NAMES   the extensions it may publish: comma-separated shell
+#           patterns (gurk*.tcz,rust.tcz), or * for every one
+#   TARGET  for a release without pointers, published before they
+#           existed: what its extensions run on
+#
+# A package published on both hosts gets a line for each, and the
+# scan merges their copies of the same file into one pointer: GitLab's
+# line first lists GitLab's link first. A project that isn't listed,
+# or a release signed by another key, is ignored. tools/scan.sh says
+# the rest.
+#
+# For example:
+# gitlab https://gitlab.com/linichotmailca/gurk-tcz linic.asc gurk.tcz tinycore
+# github https://github.com/linic/gurk-tcz linic.asc gurk.tcz tinycore

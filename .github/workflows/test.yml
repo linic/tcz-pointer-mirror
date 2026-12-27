@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-FileCopyrightText: 2026 linic <linic@hotmail.ca>
+
+# The tests, on every push and pull request: shellcheck, the fast host
+# tests, then official Tiny Core 17.x in QEMU (emulated, no KVM needed,
+# about two minutes).
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      # The tests use the client's files: tcz-pointer-fetch-tcz, cloned
+      # next to this repository (CLIENT_DIR's default).
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: linic/tcz-pointer-fetch-tcz
+          path: tcz-pointer-fetch-tcz
+      - name: Install the tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck busybox-static squashfs-tools \
+            qemu-system-x86 e2fsprogs cpio gnupg git
+      - run: make check
+      - run: make test CLIENT_DIR=tcz-pointer-fetch-tcz
+      - run: make test-qemu CLIENT_DIR=tcz-pointer-fetch-tcz

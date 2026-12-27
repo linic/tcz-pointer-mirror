@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-FileCopyrightText: 2026 linic <linic@hotmail.ca>
+#
+# Licence and copyright of the files that carry no header of their
+# own. "reuse lint" reads it.
+
+version = 1
+
+# Data with no comment syntax, or one that Tiny Core's tools would
+# read as data: a .dep line, an .info field, a change log line.
+[[annotations]]
+path = [
+  ".gitignore",
+  "tests/sample.tcz.info.in",
+]
+SPDX-FileCopyrightText = "2026 linic <linic@hotmail.ca>"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+# What the tools write and the repository commits: site/ (the scan's
+# trees, the pages) and the publishers' public keys.
+[[annotations]]
+path = [
+  "site/**",
+  "publishers/*.asc",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 linic <linic@hotmail.ca>"
+SPDX-License-Identifier = "GPL-2.0-or-later"

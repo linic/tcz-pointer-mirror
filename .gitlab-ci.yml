@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-FileCopyrightText: 2026 linic <linic@hotmail.ca>
+
+# GitLab: the index on GitLab Pages, and the daily check.
+#
+# Push this repository to GitLab (docs/HOSTING.md, "GitLab"). Then
+# https://GROUP.gitlab.io/PROJECT/ serves site/. If you also push it
+# to GitHub, GitHub Pages serves the same files.
+
+pages:
+  stage: deploy
+  image: alpine:latest
+  script:
+    # GitLab Pages publishes the "public" artifact.
+    - rm -rf public
+    - cp -r site public
+  artifacts:
+    paths:
+      - public
+  rules:
+    # Like the GitHub workflow: only when site/ changed, so other pushes
+    # use no compute minutes.
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
+      changes:
+        - site/**/*
+
+# Build > Pipeline schedules: add a daily schedule to run this.
+verify:
+  stage: test
+  image: debian:stable-slim
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends make curl ca-certificates
+  script:
+    - make verify
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
