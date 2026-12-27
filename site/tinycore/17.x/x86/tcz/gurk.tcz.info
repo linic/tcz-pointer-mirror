@@ -1,0 +1,26 @@
+Title:          gurk.tcz
+Description:    Signal messenger client for the terminal
+Version:        0.11.0
+Author:         boxdot and the gurk contributors
+Original-site:  https://github.com/boxdot/gurk-rs
+Copying-policy: AGPL-3.0
+Size:           14M
+Extension_by:   linic@hotmail.ca
+Tags:           signal messenger chat terminal tui gurk
+Comments:       gurk, an unofficial Signal client: it links to your
+                phone's Signal account as a secondary device (run
+                gurk, scan the QR code it shows with the phone).
+                Not made or supported by Signal.
+                Compiled for an i486 (rust-i486 1.100.1), with
+                patches so that no crate needs SSE, CMOV or 64-bit
+                atomics: ring and presage (no aws-lc-rs) for TLS,
+                cmov, heapless, radium. Needs a CPU with CPUID: a
+                Pentium or later, or a late 486 that has it (Rust
+                and two crates run cpuid without testing for it).
+                Its database is encrypted with a passphrase it
+                asks for. Needs the network to do anything useful.
+                ----------
+                Built using the method described here:
+                  https://gitlab.com/linichotmailca/gurk-tcz
+Change-log:     2026/12/20 First version, 0.11.0
+Current:        2026/12/20 First version, 0.11.0

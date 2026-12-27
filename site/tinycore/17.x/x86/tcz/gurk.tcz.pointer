@@ -1,0 +1,9 @@
+version tcz-pointer/1
+name gurk.tcz
+target tinycore
+size 14655488
+sha256 4a02c84c811c66b893fc5e483326700ca0e7606a4717226ce8aa471eb141e7f0
+source https://gitlab.com/linichotmailca/gurk-tcz/-/releases/0.11.0
+url https://gitlab.com/linichotmailca/gurk-tcz/-/releases/0.11.0/downloads/gurk.tcz
+url https://github.com/linic/gurk-tcz/releases/download/0.11.0/gurk.tcz
+signature ed25519 s2KH2pqZax22ozA/DQHqghLsVdiYaemu1JAB7XtgiLtHYsxsFlSLAgjtEtuLjUYR+Lx2qQRqMGw35KAwB7fbAA==

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiny Core extension mirror</title>
+<style>
+body { font-family: sans-serif; max-width: 60em; margin: 2em auto; padding: 0 1em; line-height: 1.4; }
+pre { background: #f4f4f4; padding: .8em; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+td, th { border-bottom: 1px solid #ddd; padding: .3em .5em; text-align: left; vertical-align: top; }
+</style></head><body>
+<h1>Tiny Core extension mirror</h1>
+<p>A mirror for <a href="http://tinycorelinux.net/">Tiny Core Linux</a> 17.x/x86/tcz
+extensions, hosted for free. This site holds only small files: for each
+extension, a <em>pointer</em> with its target, size and sha256, and
+the URLs of its copies in the releases it was published in, signed with
+this mirror's key.
+<code>tcz-pointer-fetch.tcz</code> teaches <code>tce-load</code> to follow them, and to
+take the official extensions from the official mirror.</p>
+
+<h2>Use it</h2>
+<p>Install the two clients, tcz-pointer-fetch.tcz and pointer-mirrors.tcz,
+as <a href="../">the site's front page</a> says: from the site, checked
+against the mirror's releases. They're never served from this tree.
+Then:</p>
+<pre>
+echo https://linichotmailca.gitlab.io/tcz-pointer-mirror/tinycore/ &gt; /opt/tcemirror
+tce-load -wi EXTENSION      # from here, or from the official mirror
+</pre>
+<p>The same index is also at:
+<code>https://linic.github.io/tcz-pointer-mirror/tinycore/</code>
+(put it in <code>/opt/tcemirror</code> if the first one is down).</p>
+<p>To keep the clients after a reboot, add both to <code>onboot.lst</code>
+and back up <code>/opt</code> (<code>filetool.sh -b</code>).</p>
+
+<h2>Extensions</h2>
+<p>Files: <a href="17.x/x86/tcz/">17.x/x86/tcz/</a>.</p>
+<table><tr><th>Extension</th><th>Version</th><th>Size</th><th>Copies</th><th>Description</th></tr>
+<tr><td><a href="17.x/x86/tcz/gurk.tcz.info">gurk.tcz</a></td><td>0.11.0</td>
+<td>14655488</td><td>gitlab.com github.com</td><td>Signal messenger client for the terminal</td></tr>
+</table>
+<p>Made with <a href="https://github.com/linic/tcz-pointer-mirror">tcz-pointer-mirror</a>.</p>
+</body></html>

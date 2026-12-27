@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiny Core extension mirror, with pointers</title>
+<style>
+body { font-family: sans-serif; max-width: 52em; margin: 2em auto; padding: 0 1em; line-height: 1.45; }
+pre { background: #f2f1ed; padding: 0.6em 0.8em; overflow-x: auto; }
+@media (prefers-color-scheme: dark) { body { background: #171716; color: #ecebe6; } pre { background: #262624; } a { color: #8fb6e0; } }
+</style></head><body>
+<h1>Tiny Core extension mirror, with pointers</h1>
+
+<p>Extensions for <a href="http://tinycorelinux.net/">Tiny Core Linux</a> 17.x
+that their publishers released on GitLab and GitHub. This site holds no
+extension itself: for each one, a <em>pointer</em> names its release links,
+its size and sha256, and is signed with this mirror's key. The extensions'
+own small files (.md5.txt, .dep, .info, .list) are here too, so tce-load
+works as usual once the client below is installed. Official extensions
+still come from the official mirror.</p>
+
+<h2>Start here, on Tiny Core 17.x</h2>
+
+<p>1. https, from the official mirror:</p>
+<pre>tce-load -wi openssl ca-certificates</pre>
+
+<p>2. The two clients, into your extensions folder. This site doesn't hold
+them: whoever controls it could change them and this page too. So get each
+from its own releases, on GitLab or on GitHub, and check it against the other
+host; someone changing one host's copy would need the other account too.</p>
+
+<h3>tcz-pointer-fetch.tcz</h3>
+<p>The downloader: tce-load uses it for pointers. Its sources and releases: <a href="https://gitlab.com/linichotmailca/tcz-pointer-fetch-tcz">https://gitlab.com/linichotmailca/tcz-pointer-fetch-tcz</a>
+and <a href="https://github.com/linic/tcz-pointer-fetch-tcz">https://github.com/linic/tcz-pointer-fetch-tcz</a>.</p>
+<p>From GitLab, checked against GitHub:</p>
+<pre>cd /etc/sysconfig/tcedir/optional
+wget -O tcz-pointer-fetch.tcz https://gitlab.com/linichotmailca/tcz-pointer-fetch-tcz/-/releases/permalink/latest/downloads/tcz-pointer-fetch.tcz
+wget -O tcz-pointer-fetch.tcz.md5.txt https://gitlab.com/linichotmailca/tcz-pointer-fetch-tcz/-/releases/permalink/latest/downloads/tcz-pointer-fetch.tcz.md5.txt
+wget -O tcz-pointer-fetch.tcz.dep https://gitlab.com/linichotmailca/tcz-pointer-fetch-tcz/-/releases/permalink/latest/downloads/tcz-pointer-fetch.tcz.dep
+md5sum -c tcz-pointer-fetch.tcz.md5.txt
+wget -q -O /tmp/tcz-pointer-fetch.tcz.md5.txt https://github.com/linic/tcz-pointer-fetch-tcz/releases/latest/download/tcz-pointer-fetch.tcz.md5.txt
+cmp tcz-pointer-fetch.tcz.md5.txt /tmp/tcz-pointer-fetch.tcz.md5.txt &amp;&amp; echo "tcz-pointer-fetch.tcz: the same on both hosts"</pre>
+<p>Or from GitHub, checked against GitLab:</p>
+<pre>cd /etc/sysconfig/tcedir/optional
+wget -O tcz-pointer-fetch.tcz https://github.com/linic/tcz-pointer-fetch-tcz/releases/latest/download/tcz-pointer-fetch.tcz
+wget -O tcz-pointer-fetch.tcz.md5.txt https://github.com/linic/tcz-pointer-fetch-tcz/releases/latest/download/tcz-pointer-fetch.tcz.md5.txt
+wget -O tcz-pointer-fetch.tcz.dep https://github.com/linic/tcz-pointer-fetch-tcz/releases/latest/download/tcz-pointer-fetch.tcz.dep
+md5sum -c tcz-pointer-fetch.tcz.md5.txt
+wget -q -O /tmp/tcz-pointer-fetch.tcz.md5.txt https://gitlab.com/linichotmailca/tcz-pointer-fetch-tcz/-/releases/permalink/latest/downloads/tcz-pointer-fetch.tcz.md5.txt
+cmp tcz-pointer-fetch.tcz.md5.txt /tmp/tcz-pointer-fetch.tcz.md5.txt &amp;&amp; echo "tcz-pointer-fetch.tcz: the same on both hosts"</pre>
+
+<h3>pointer-mirrors.tcz</h3>
+<p>This mirror's addresses and public key, the ones tcz-pointer-fetch trusts. Its sources and releases: <a href="https://gitlab.com/linichotmailca/pointer-mirrors-tcz">https://gitlab.com/linichotmailca/pointer-mirrors-tcz</a>
+and <a href="https://github.com/linic/pointer-mirrors-tcz">https://github.com/linic/pointer-mirrors-tcz</a>.</p>
+<p>From GitLab, checked against GitHub:</p>
+<pre>cd /etc/sysconfig/tcedir/optional
+wget -O pointer-mirrors.tcz https://gitlab.com/linichotmailca/pointer-mirrors-tcz/-/releases/permalink/latest/downloads/pointer-mirrors.tcz
+wget -O pointer-mirrors.tcz.md5.txt https://gitlab.com/linichotmailca/pointer-mirrors-tcz/-/releases/permalink/latest/downloads/pointer-mirrors.tcz.md5.txt
+md5sum -c pointer-mirrors.tcz.md5.txt
+wget -q -O /tmp/pointer-mirrors.tcz.md5.txt https://github.com/linic/pointer-mirrors-tcz/releases/latest/download/pointer-mirrors.tcz.md5.txt
+cmp pointer-mirrors.tcz.md5.txt /tmp/pointer-mirrors.tcz.md5.txt &amp;&amp; echo "pointer-mirrors.tcz: the same on both hosts"</pre>
+<p>Or from GitHub, checked against GitLab:</p>
+<pre>cd /etc/sysconfig/tcedir/optional
+wget -O pointer-mirrors.tcz https://github.com/linic/pointer-mirrors-tcz/releases/latest/download/pointer-mirrors.tcz
+wget -O pointer-mirrors.tcz.md5.txt https://github.com/linic/pointer-mirrors-tcz/releases/latest/download/pointer-mirrors.tcz.md5.txt
+md5sum -c pointer-mirrors.tcz.md5.txt
+wget -q -O /tmp/pointer-mirrors.tcz.md5.txt https://gitlab.com/linichotmailca/pointer-mirrors-tcz/-/releases/permalink/latest/downloads/pointer-mirrors.tcz.md5.txt
+cmp pointer-mirrors.tcz.md5.txt /tmp/pointer-mirrors.tcz.md5.txt &amp;&amp; echo "pointer-mirrors.tcz: the same on both hosts"</pre>
+<p>Each release also has a SHA256SUMS signed with its publisher's GPG key,
+SHA256SUMS.sig and the key, for a check with gnupg.tcz.</p>
+
+<p>3. Load them, and use this mirror:</p>
+<pre>tce-load -i tcz-pointer-fetch pointer-mirrors
+echo https://linichotmailca.gitlab.io/tcz-pointer-mirror/tinycore/ &gt; /opt/tcemirror
+filetool.sh -b</pre>
+<p>Then <code>tce-load -wi NAME</code> as usual. <code>tcz-pointer-fetch --mirrors</code>
+shows which mirrors it tries. Add both clients to onboot.lst to keep them
+after a reboot.</p>
+
+<h2>Targets</h2>
+<p>A target says what an extension needs to run: the libraries and the lowest
+CPU. Each has its own tree. tcz-pointer-fetch tries the trees of the targets
+your machine runs, best first: TCZ_TARGETS in /etc/os-release, or a
+<code>targets</code> line in /opt/tcz-pointer-fetch.conf. Stock Tiny Core writes
+none, so it takes tinycore only; on a Pentium II or newer you can add
+<code>targets tinycore-pentium2 tinycore</code>.</p>
+<ul>
+<li><a href="tinycore/">tinycore</a>: 1 extension(s)</li>
+</ul>
+
+<h2>Pointers</h2>
+<p>A pointer is a text file next to the extension's .md5.txt, NAME.tcz.pointer:</p>
+<pre>version tcz-pointer/1
+name NAME.tcz
+target tinycore
+size BYTES
+sha256 HEX
+source https://gitlab.com/.../-/releases/VERSION
+url https://gitlab.com/.../-/releases/VERSION/downloads/NAME.tcz
+url https://github.com/.../releases/download/VERSION/NAME.tcz
+signature ed25519 BASE64</pre>
+<p>tcz-pointer-fetch checks the signature against the key in
+pointer-mirrors.tcz, and the target against the machine's, then tries each
+url in order and keeps the first file whose size and sha256 match. A host
+that is down or serves the wrong bytes only makes it try the next one.</p>
+
+<h2>Updating the clients</h2>
+<p>tcz-pointer-fetch never updates itself or pointer-mirrors.tcz from a
+pointer mirror: a mirror that could do that could add its own key. To
+update them, repeat step 2 (<code>wget -O</code> replaces the old files),
+then reboot: with both in onboot.lst, the new ones are loaded. The version
+is in each .tcz.info after the download, and on the release pages.</p>
+
+<h2>This site's copies</h2>
+<ul>
+<li><a href="https://linichotmailca.gitlab.io/tcz-pointer-mirror/">https://linichotmailca.gitlab.io/tcz-pointer-mirror/</a></li>
+<li><a href="https://linic.github.io/tcz-pointer-mirror/">https://linic.github.io/tcz-pointer-mirror/</a></li>
+</ul>
+<p>The same signed files on each. If one can't be reached, tcz-pointer-fetch
+asks the other.</p>
+<p>Sources and documentation: tcz-pointer-mirror (this site, its scan and the
+pointer format), on <a href="https://gitlab.com/linichotmailca/tcz-pointer-mirror">GitLab</a> and
+<a href="https://github.com/linic/tcz-pointer-mirror">GitHub</a>.</p>
+</body></html>
