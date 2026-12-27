@@ -1,0 +1,19 @@
+Title:          vidpub.tcz
+Description:    video publisher for your own YouTube channel
+Version:        0.1.0
+Author:         linic
+Original-site:  https://gitlab.com/linichotmailca/vidpub-tcz
+Copying-policy: GPL-3.0-or-later
+Size:           632K
+Extension_by:   linic@hotmail.ca
+Tags:           video upload publish mp4 cli
+Comments:       vidpub uploads a video file to your own channel from
+                a terminal. You need a Google Cloud OAuth client of
+                your own: see the README.
+                ----------
+                Compiled with rust-i486 for x86 CPUs without SSE.
+                ----------
+                Built using the method described here:
+                  https://gitlab.com/linichotmailca/vidpub-tcz
+Change-log:     2026/12/27 First version, 0.1.0
+Current:        2026/12/27 First version, 0.1.0
