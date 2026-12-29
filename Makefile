@@ -87,9 +87,9 @@ test-qemu: $(CLIENT_FILES) ## Full test: official Tiny Core 17.x in QEMU, fake h
 test-real: $(CLIENT_FILES) ## Download real GitHub and GitLab files inside Tiny Core
 	tests/qemu/run.sh real
 
-# make video needs tcz-kit's QEMU tools: a clone of tcz-kit.
-KIT_DIR ?= ../tcz-kit
-export KIT_DIR
+# make video films with qemu-lab: a clone of qemu-lab.
+LAB_DIR ?= ../qemu-lab
+export LAB_DIR
 
 video: ## A video of a new user installing from the live mirror, typed in Tiny Core: build/video.mp4
 	tests/video/run.sh

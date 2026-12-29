@@ -23,18 +23,18 @@
 # It needs the network: the official mirror, both Pages sites, and the
 # releases on gitlab.com and github.com.
 #
-# How: tcz-kit's own tools, which tcz-kit's "make qemu-video" uses.
-# tcz-kit's bin/tcz-qemu boots the machine, types the keys the guest
-# asks for (guest/tcz-keys.sh) and takes a picture of the screen
-# 8 times a second; bin/tcz-video makes the MP4, with a chapter for
-# each "== " line the guest prints. So this needs a clone of tcz-kit
-# next to this one (KIT_DIR), and ffmpeg.
+# How: with qemu-lab, which tests Tiny Core in QEMU. Its film/film.sh
+# boots the machine with a folder of ours as a disk, starts the run.sh
+# in it as tc, types the keys it asks for, takes a picture of the
+# screen 8 times a second, and makes the MP4, with a chapter for each
+# "== " line that run.sh prints. So this needs a clone of qemu-lab next
+# to this one (LAB_DIR), and ffmpeg.
 #
-# The sections are the guest's chapters; the video ends where "the
-# end" starts, so the power-off isn't in it.
+# The video ends where the chapter "the end" starts, so the power-off
+# isn't in it. The guest plays nothing, so the video is silent.
 #
 # Settings, from the environment (make passes them):
-#   KIT_DIR    a clone of tcz-kit (../tcz-kit)
+#   LAB_DIR    a clone of qemu-lab (../qemu-lab)
 #   VIDEO      the MP4 (build/video.mp4)
 #   TIMEOUT    seconds before the machine is stopped (2700)
 #   EXTRA_CA   one more CA the guest trusts, for a network that
@@ -48,7 +48,7 @@
 set -eu
 
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
-KIT_DIR=${KIT_DIR:-$REPO/../tcz-kit}
+LAB_DIR=${LAB_DIR:-$REPO/../qemu-lab}
 VIDEO=${VIDEO:-$REPO/build/video.mp4}
 TIMEOUT=${TIMEOUT:-2700}
 OUT=$REPO/build/video
@@ -76,9 +76,10 @@ cached()
   mv "$2.part" "$2"
 }
 
-for f in bin/tcz-qemu bin/tcz-video guest/run.sh guest/tcz-keys.sh; do
-  [ -f "$KIT_DIR/$f" ] || die "$KIT_DIR/$f is missing: clone tcz-kit there (git clone https://gitlab.com/linichotmailca/tcz-kit.git $KIT_DIR), or give its clone as KIT_DIR=."
+for f in film/film.sh extensions/guest/tcz-keys.sh; do
+  [ -f "$LAB_DIR/$f" ] || die "$LAB_DIR/$f is missing: clone qemu-lab there (git clone https://gitlab.com/linichotmailca/qemu-lab.git $LAB_DIR), or give its clone as LAB_DIR=."
 done
+need qemu-system-i386 qemu-system-x86
 need ffmpeg ffmpeg
 need curl curl
 
@@ -89,35 +90,34 @@ for file in vmlinuz core.gz; do
   (cd "$CACHE" && md5sum -c --status "$file.md5.txt") || die "$CACHE/$file: md5 mismatch"
 done
 
-# The disk tcz-qemu makes /dev/sda, laid out as tcz-kit's qemu-disk
-# lays it out: the kit's run.sh starts test/video.sh as tc, and loads
-# nothing first (TCZ_LOAD=no): the commands typed do.
-echo "== the disk ($OUT/disk)"
-rm -rf "$OUT"
-mkdir -p "$OUT/disk/test" "$OUT/disk/extensions"
-cp "$KIT_DIR/guest/run.sh" "$OUT/disk/run.sh"
-cp "$KIT_DIR/guest/tcz-keys.sh" "$OUT/disk/tcz-keys.sh"
-cp "$REPO/tests/video/guest.sh" "$OUT/disk/test/video.sh"
-chmod +x "$OUT/disk/run.sh" "$OUT/disk/test/video.sh"
-printf 'TCZ_NAME="%s"\nTCZ_VERSION="%s"\nTCZ_EXTENSIONS=""\nTCZ_TEST_DEPS=""\nTCZ_ALONE=""\nTCZ_TEST_SCRIPT="video.sh"\nTCZ_LOAD="no"\n' \
-  tcz-pointer-mirror video > "$OUT/disk/tcz-test.env"
+# The folder that qemu-lab gives the guest as a disk: the guest's
+# script as run.sh, which qemu-lab starts as tc, and qemu-lab's
+# functions that ask for keys.
+echo "== the guest's folder ($OUT/probe)"
+rm -rf "${OUT:?}"
+mkdir -p "$OUT/probe"
+cp "$REPO/tests/video/guest.sh" "$OUT/probe/run.sh"
+cp "$LAB_DIR/extensions/guest/tcz-keys.sh" "$OUT/probe/"
 if [ -n "${EXTRA_CA:-}" ]; then
   [ -f "$EXTRA_CA" ] || die "EXTRA_CA $EXTRA_CA doesn't exist."
   # One certificate a file, as the guest's openssl hashes them.
-  awk -v dir="$OUT/disk/test" '/BEGIN CERT/ { n++ } n { print > (dir "/extra-ca-" n ".pem") }' "$EXTRA_CA"
+  awk -v dir="$OUT/probe" '/BEGIN CERT/ { n++ } n { print > (dir "/extra-ca-" n ".pem") }' "$EXTRA_CA"
   echo "EXTRA_CA: $(grep -c 'BEGIN CERT' "$EXTRA_CA") certificate(s), trusted by the guest, not typed"
 fi
 
-echo "== the machine, recorded"
-# A failed run still gets its video: its end shows where it stopped
-# (tcz-video keeps the whole recording when "the end" isn't in it).
-status=0
-TCZ_QEMU_RECORD=$OUT/frames TCZ_QEMU_RECORD_FPS=8 \
-  "$KIT_DIR/bin/tcz-qemu" test "$CACHE/vmlinuz" "$CACHE/core.gz" pentium2 256 \
-  "$OUT/disk" user "$TIMEOUT" "$OUT/serial.log" "$OUT/artifacts" || status=$?
-
-echo "== the video"
+# The machine is qemu-lab's for the official Tiny Core, with a Pentium
+# II and 256 MB, room for every extension the page's commands bring.
+# "user" is QEMU's own network, through this computer's.
+#   TO    the film stops at this chapter
+#   KEEP  where the pictures, the serial console (serial.log) and the
+#         script's output (output.txt) stay
+echo "== the machine, filmed"
 mkdir -p "$(dirname "$VIDEO")"
-"$KIT_DIR/bin/tcz-video" --end "the end" "$OUT/frames" "$VIDEO"
-echo "video: $VIDEO"
+# A failed run still gets its video: its end shows where it stopped
+# (the whole recording is kept when "the end" isn't in it).
+status=0
+CPU=pentium2 RAM=256 TIMEOUT="$TIMEOUT" FPS=8 TO="the end" KEEP="$OUT/results" \
+  "$LAB_DIR/film/film.sh" "$VIDEO" -m pentium3-128mb -n user \
+  "$CACHE/vmlinuz" "$CACHE/core.gz" "$OUT/probe" || status=$?
+[ ! -f "$VIDEO" ] || echo "video: $VIDEO"
 [ "$status" -eq 0 ] || die "the guest's test failed (exit status $status): the video shows where."

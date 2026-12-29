@@ -195,8 +195,9 @@ tail -n 1 ../test.log; grep 'passed' ../qemu.log
 ```
 
 And a video of a new user installing from the live mirror, typed in
-Tiny Core (it needs ffmpeg and a clone of tcz-kit next to this
-repository, or `KIT_DIR=`):
+Tiny Core (it needs ffmpeg and a clone of
+[qemu-lab](https://gitlab.com/linichotmailca/qemu-lab) next to this
+repository, or `LAB_DIR=`):
 
 ```sh
 make video                          # build/video.mp4

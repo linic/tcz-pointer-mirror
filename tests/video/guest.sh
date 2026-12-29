@@ -3,10 +3,11 @@
 # SPDX-FileCopyrightText: 2026 linic <linic@hotmail.ca>
 ##################################################################
 # Runs INSIDE Tiny Core, as tc, for make video (tests/video/run.sh):
-# tcz-kit's guest/run.sh starts it as test/video.sh. It types each
-# command at tc's prompt on the first screen (tty1), through
-# tcz-kit's guest/tcz-keys.sh, waits for the command to finish, and
-# checks what it left. Each "== " line is a chapter of the video.
+# qemu-lab starts it, as the run.sh of the folder it's given (LAB is
+# that folder, in the guest). It types each command at tc's prompt on
+# the first screen (tty1), with qemu-lab's tcz-keys.sh, waits for the
+# command to finish, and checks what it left. Each "== " line is a
+# chapter of the video.
 #
 # The commands run on tty1, not under this script, so this script
 # can't read their exit status: it waits until tty1's shell has no
@@ -15,7 +16,7 @@
 ##################################################################
 set -u
 # shellcheck source=/dev/null
-. /mnt/sda/tcz-keys.sh
+. "$LAB/tcz-keys.sh"
 
 GITLAB_PAGES=https://linichotmailca.gitlab.io/tcz-pointer-mirror/
 GITHUB_PAGES=https://linic.github.io/tcz-pointer-mirror/
@@ -109,7 +110,7 @@ run "tce-load -wi openssl ca-certificates lynx"
 # EXTRA_CA (tests/video/run.sh): a network's own CA, for the https
 # lynx and wget see there. Not typed: on a plain network there's none.
 extra_ca=""
-for ca in /mnt/sda/test/extra-ca-*.pem; do
+for ca in "$LAB"/extra-ca-*.pem; do
   [ -f "$ca" ] || continue
   name=$(basename "$ca" .pem)
   sudo cp "$ca" "/usr/local/etc/ssl/certs/$name.pem"

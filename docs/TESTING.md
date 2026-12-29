@@ -240,13 +240,19 @@ holding step 3, two `md5sum -c` lines in `install.sh`, both clients
 loaded, `/opt/tcemirror` set, gurk installed) and fails otherwise. A
 failed run still gets its video, whole, ending where it stopped.
 
-It uses tcz-kit's tools, the ones its `make qemu-video` uses:
-`bin/tcz-qemu` boots the machine, types the keys the guest asks for on
-its second serial port (`guest/tcz-keys.sh`) and takes a picture of
-the screen 8 times a second; `bin/tcz-video` makes the MP4. So it needs
-a clone of tcz-kit next to this repository (or `KIT_DIR=`), ffmpeg,
-and the internet: the official mirror, both Pages sites, and the
-releases on gitlab.com and github.com.
+It films with [qemu-lab](https://gitlab.com/linichotmailca/qemu-lab),
+which tests Tiny Core in QEMU: its `film/film.sh` boots the machine,
+types the keys the guest asks for on its second serial port
+(`extensions/guest/tcz-keys.sh`), takes a picture of the screen 8
+times a second and makes the MP4. So it needs a clone of qemu-lab next
+to this repository (or `LAB_DIR=`), ffmpeg, and the internet: the
+official mirror, both Pages sites, and the releases on gitlab.com and
+github.com. qemu-lab is a clone beside this one, not a submodule:
+only this target uses it, and the mirror and its other tests work
+without it.
+
+`build/video/results/` keeps the serial console (`serial.log`), the
+guest's output (`output.txt`) and the pictures.
 
 The guest's script can't read a typed command's exit status, since the
 command runs on tty1, not under the script: it waits until tty1's
@@ -293,7 +299,7 @@ sudo apt install shellcheck busybox-static squashfs-tools python3 openssl curl \
   git gnupg qemu-system-x86 e2fsprogs cpio
 make check test test-qemu
 make test-real          # needs the internet
-make video              # needs the internet, ffmpeg and a clone of tcz-kit
+make video              # needs the internet, ffmpeg and a clone of qemu-lab
 ```
 
 Output goes to `tests/out/` (`make clean` removes it). The QEMU
