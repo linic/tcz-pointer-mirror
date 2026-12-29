@@ -1,0 +1,28 @@
+Title:          mozart.tcz
+Description:    Mozart's scores, played with timidity
+Version:        0.1.0
+Author:         Wolfgang Amadeus Mozart
+Original-site:  https://gitlab.com/linichotmailca/mozart-tcz
+Copying-policy: GPL-2.0-or-later (the music: public domain)
+Size:           16K
+Extension_by:   linic@hotmail.ca
+Tags:           music mozart score midi timidity lilypond
+Comments:       mozart              list the scores
+                mozart play SCORE   play one
+                mozart about SCORE  where it comes from
+                ----------
+                So far: the Menuetto of the piano sonata in A major,
+                K. 331, read from Mozart's own manuscript.
+                ----------
+                For sound, load alsa.tcz too (the kernel's sound
+                drivers) and unmute Master and PCM with
+                alsamixer -D hw:0. It isn't in the .dep: its own .dep
+                names alsa-modules-KERNEL.tcz, which a kernel of
+                your own may not have.
+                timidity.tcz brings timidity-freepats.tcz, its
+                instruments: 141 MB.
+                ----------
+                Built using the method described here:
+                  https://gitlab.com/linichotmailca/mozart-tcz
+Change-log:     2026/12/27 First version, 0.1.0
+Current:        2026/12/27 First version, 0.1.0
