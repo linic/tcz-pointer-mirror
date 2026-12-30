@@ -1,0 +1,30 @@
+Title:          soundcat.tcz
+Description:    Like netcat, but the bytes travel as sound
+Version:        0.1.0
+Author:         linic
+Original-site:  https://gitlab.com/linichotmailca/soundcat-tcz
+Copying-policy: GPL-3.0-or-later
+Size:           492K
+Extension_by:   linic
+Tags:           sound audio modem FSK netcat speaker microphone phone
+                data-over-sound ALSA learning
+Comments:       soundcat sends what it reads on standard input as
+                tones, through the speaker, and "soundcat -l" turns
+                what the microphone hears back into bytes on standard
+                output: between two computers in one room, or held
+                next to two phones on a call. Four speeds: fast (118
+                bytes/s, good speakers), room (60), phone (12, gets
+                through phone calls' speech codecs) and slow (4.3,
+                a noisy room). Frames carry a checksum and error
+                correction; a damaged frame is said so, never passed
+                on. soundcat-chan adds noise, echo, clock drift or a
+                phone line to a WAV file, to try a mode first.
+                Uses aplay and arecord (alsa.tcz). On Tiny Core,
+                use "-D plughw:0,0" or load alsa-config.tcz.
+                Run "soundcat -h" and read
+                /usr/local/share/doc/soundcat/README.
+                ----------
+                Built using the method described here:
+                  https://gitlab.com/linichotmailca/soundcat-tcz
+Change-log:     2026/12/23 First version: soundcat and soundcat-chan, four modes, two bands, error correction and checksums, 0.1.0
+Current:        2026/12/23 First version: soundcat and soundcat-chan, four modes, two bands, error correction and checksums, 0.1.0

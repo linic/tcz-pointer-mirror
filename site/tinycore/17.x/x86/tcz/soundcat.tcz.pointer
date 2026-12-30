@@ -1,0 +1,9 @@
+version tcz-pointer/1
+name soundcat.tcz
+target tinycore
+size 503808
+sha256 ab46e67dcc7bbb9eed2dbd3d2cadd9f5d96bf171b9436fe81a440f9ba0f8aeb3
+source https://gitlab.com/linichotmailca/soundcat-tcz/-/releases/0.1.0
+url https://gitlab.com/linichotmailca/soundcat-tcz/-/releases/0.1.0/downloads/soundcat.tcz
+url https://github.com/linic/soundcat-tcz/releases/download/0.1.0/soundcat.tcz
+signature ed25519 Rhl5RuceFo6vELdU2ItnmmybySvZG67VZekOqonzf+lvS37FukPaOcKECssCNq1CdQd22MJD4vIukuO55/yvDQ==
