@@ -180,6 +180,19 @@ verify_waits()
 }
 check "verify-site.sh: a host that answers 429 is waited for, not reported as broken" verify_waits
 
+ask_not_early()
+{
+  # Refused for one second: the time ask gives must be a full second
+  # after the refusal, to the nanosecond. A moment early, a host would
+  # refuse again, for another hour.
+  limit gitlab.test 0 1
+  until=$(sh -c '. "$1/tools/ask.sh"; ASK_WAIT=no; ask /dev/null "$2" || echo "$ask_until"' sh "$REPO" "$WEB/gitlab.test/linic/x")
+  now=$(date +%s%N)
+  rm -f "$FAKE/limit.gitlab.test"
+  [ "${until}000000000" -ge $((now + 1000000000)) ]
+}
+check "ask.sh: the time to ask a host again is never a moment early" ask_not_early
+
 verify_reports_the_status()
 {
   cp "$SITE/greet.tcz.pointer" "$OUT/greet.pointer.v"
@@ -770,10 +783,11 @@ SCAN_SITE=$FAKE/pages.test/scan
 # must not be taken for.
 mkdir -p "$OUT/scan/cwd"
 : > "$OUT/scan/cwd/unrelated"
+# scan [LEVEL]: at level 1, as make scan does, unless it's given.
 scan()
 {
   cd "$OUT/scan/cwd"
-  "$REPO/tools/scan.sh" --cache "$OUT/scan/cache" \
+  "$REPO/tools/scan.sh" --level "${1:-1}" --cache "$OUT/scan/cache" \
     "$OUT/scan/repos" "$OUT/scan/publishers" "$OUT/scan/mirror.pem" "$SCAN_SITE" "$SUB" > "$OUT/scan.log" 2>&1
 }
 T1=$SCAN_SITE/tinycore/$SUB
@@ -942,43 +956,212 @@ EOF
 }
 check "a release on both hosts: its files come from GitHub, GitLab is only asked for SHA256SUMS" scan_asks_little
 
-scan_again_same()
+# no_change LEVEL: a scan at LEVEL leaves the same bytes. What the hosts
+# were asked is in $OUT/scan/asked.gitlab and asked.github, without the
+# release signed by another key, which every scan reads again.
+no_change()
+{
+  mark=$(requests_mark)
+  scan "$1"
+  asked gitlab.test "$mark" | grep -v '/someone/\|/uploads/' | sort > "$OUT/scan/asked.gitlab"
+  asked github.test "$mark" | sort > "$OUT/scan/asked.github"
+  diff -r "$OUT/scan/site-before" "$SCAN_SITE"
+}
+
+scan_level_1()
 {
   cp -R "$SCAN_SITE" "$OUT/scan/site-before"
-  mark=$(requests_mark)
-  scan
-  # Only SHA256SUMS is asked for again, and on GitLab that is one
-  # request a tag: the redirect says it's the file the cache has. (The
-  # release signed by another key is read again: nothing of it is kept
-  # but its SHA256SUMS.)
-  asked gitlab.test "$mark" | grep -v '/someone/\|/uploads/' | sort > "$OUT/scan/asked"
-  diff - "$OUT/scan/asked" << EOF
+  no_change 1
+  # Nothing about the releases it has read: only whether the tag without
+  # a release has one now.
+  echo "404 /linic/hello-tcz/-/releases/not-a-release/downloads/SHA256SUMS" | diff - "$OUT/scan/asked.gitlab"
+  [ ! -s "$OUT/scan/asked.github" ]
+  grep -q '5 release(s) read before, not asked about again' "$OUT/scan.log"
+}
+check "level 1 again: nothing is asked about the releases already read, and the trees are the same bytes" scan_level_1
+
+scan_level_2()
+{
+  no_change 2
+  # Each SHA256SUMS, and on GitLab that is one request a tag: the
+  # redirect says it's the file the cache has.
+  diff - "$OUT/scan/asked.gitlab" << EOF
 302 /linic/hello-tcz/-/releases/1/downloads/SHA256SUMS
 302 /linic/hello-tcz/-/releases/2/downloads/SHA256SUMS
 302 /linic/old-tcz/-/releases/0.9/downloads/SHA256SUMS
 404 /linic/hello-tcz/-/releases/not-a-release/downloads/SHA256SUMS
 EOF
-  asked github.test "$mark" | sort > "$OUT/scan/asked"
-  diff - "$OUT/scan/asked" << EOF
+  diff - "$OUT/scan/asked.github" << EOF
 302 /linic/hello-tcz/releases/download/1/SHA256SUMS
 302 /linic/hello-tcz/releases/download/2/SHA256SUMS
 EOF
+}
+check "level 2: each SHA256SUMS is asked for, nothing else, and the trees are the same bytes" scan_level_2
+
+# every_file DIR PREFIX TAG...: the files the scan takes from releases
+# in DIR (big.tcz and the client aren't hello-tcz's to publish).
+every_file()
+{
+  e_dir=$1 e_prefix=$2
+  shift 2
+  for e_tag in "$@"; do
+    for e_f in "$e_dir/$e_tag"/*; do
+      case ${e_f##*/} in big.tcz*|tcz-pointer-fetch.tcz*) continue ;; esac
+      echo "302 $e_prefix/$e_tag/${e_f##*/}"
+    done
+  done
+}
+
+scan_level_3()
+{
+  no_change 3
+  every_file "$GHR" /linic/hello-tcz/releases/download 1 2 | sort | diff - "$OUT/scan/asked.github"
+  grep '/hello-tcz/' "$OUT/scan/asked.gitlab" | grep -v not-a-release > "$OUT/scan/asked"
+  every_file "$GLR" /linic/hello-tcz/-/releases 1 2 | sed 's|\(/[12]\)/|\1/downloads/|' | sort | diff - "$OUT/scan/asked"
+}
+check "level 3: every file is asked of both hosts again, once each, and the trees are the same bytes" scan_level_3
+
+scan_level_3_checks()
+{
+  # GitLab's copy of a file changes, SHA256SUMS doesn't.
+  cp "$GLR/1/greet.tcz.info" "$OUT/scan/info.saved"
+  echo changed >> "$GLR/1/greet.tcz.info"
+  two=0 three=0
+  scan 2 || two=$?
+  scan 3 || three=$?
+  cp "$OUT/scan/info.saved" "$GLR/1/greet.tcz.info"
+  [ "$two" -eq 0 ] && [ "$three" -ne 0 ]
+  grep -q 'gitlab.test/.*/releases/1/downloads/greet.tcz.info has sha256' "$OUT/scan.log"
   diff -r "$OUT/scan/site-before" "$SCAN_SITE"
 }
-check "scanning again: only each SHA256SUMS is asked for, and the trees are the same bytes" scan_again_same
+check "level 3: a file GitLab changed stops the scan, though GitHub's copy is right" scan_level_3_checks
+
+scan_bad_level()
+{
+  if scan 4; then return 1; fi
+  grep -q 'usage: ' "$OUT/scan.log"
+  diff -r "$OUT/scan/site-before" "$SCAN_SITE"
+}
+check "a level that doesn't exist: refused" scan_bad_level
+
+scan_new_line()
+{
+  # REPOS without old-tcz, read into a new cache; then its line is added.
+  cp "$OUT/scan/repos" "$OUT/scan/repos.all"
+  rm -rf "$OUT/scan/cache"
+  grep -v old-tcz "$OUT/scan/repos.all" > "$OUT/scan/repos"
+  scan
+  [ ! -e "$T2" ]
+  cp "$OUT/scan/repos.all" "$OUT/scan/repos"
+  no_change 1
+  grep -v not-a-release "$OUT/scan/asked.gitlab" | grep -q '^302 /linic/old-tcz/-/releases/0.9/downloads/big.tcz$'
+  if grep 'hello-tcz' "$OUT/scan/asked.gitlab" | grep -v not-a-release; then return 1; fi
+  [ ! -s "$OUT/scan/asked.github" ]
+}
+check "level 1, a line added to repos: only its releases are read" scan_new_line
+
+scan_new_tag()
+{
+  # hello 3 on both hosts, on the lines that were there; then its tags
+  # are deleted.
+  release "$GLR/3" "$GL" "$GH" 3 publisher@example.invalid "$SRC" hello.tcz
+  cp -R "$GLR/3" "$GHR/3"
+  for url in "$GL" "$GH"; do tag_in "$url" 3; done
+  mark=$(requests_mark)
+  scan
+  asked gitlab.test "$mark" | grep hello-tcz | grep -v 'not-a-release\|/uploads/' > "$OUT/scan/asked"
+  asked github.test "$mark" >> "$OUT/scan/asked"
+  cp "$T1/hello.tcz.pointer" "$OUT/scan/hello3.pointer"
+  for url in "$GL" "$GH"; do untag_in "$url" 3; done
+  rm -rf "$GLR/3" "$GHR/3"
+  no_change 1
+  # Read from GitHub (its hello.tcz is release 1's, already in the
+  # cache), and only its SHA256SUMS from GitLab.
+  grep -qx 'source .*/releases/3' "$OUT/scan/hello3.pointer"
+  grep -qx '302 /linic/hello-tcz/-/releases/3/downloads/SHA256SUMS' "$OUT/scan/asked"
+  grep -qx '302 /linic/hello-tcz/releases/download/3/hello.tcz.pointer' "$OUT/scan/asked"
+  if grep -v '/3/' "$OUT/scan/asked"; then return 1; fi
+  [ ! -s "$OUT/scan/asked.github" ]
+}
+check "level 1, a new release on an old line: only that release is read; its tag deleted, the one before is back" scan_new_tag
+
+scan_changes_host()
+{
+  # GitHub takes the requests for both SHA256SUMS and their signatures,
+  # then refuses for ten minutes: the files come from GitLab, and
+  # nothing is left to ask GitHub for, so the scan doesn't wait.
+  rm -rf "$OUT/scan/cache"
+  scan
+  # Only what GitHub is asked first is kept: SHA256SUMS and signatures.
+  for f in "$OUT"/scan/cache/*; do
+    case ${f##*/} in
+      release-*|*.sig) ;;
+      *) grep -q '  \(\./\)*hello.tcz$' "$f" 2> /dev/null || rm -f "$f" ;;
+    esac
+  done
+  limit github.test 0 600
+  mark=$(requests_mark)
+  timeout 60 "$REPO/tools/scan.sh" --cache "$OUT/scan/cache" "$OUT/scan/repos" "$OUT/scan/publishers" \
+    "$OUT/scan/mirror.pem" "$SCAN_SITE" "$SUB" > "$OUT/scan.log" 2>&1
+  rm -f "$FAKE/limit.github.test"
+  asked gitlab.test "$mark" | grep -qx '302 /linic/hello-tcz/-/releases/2/downloads/hello.tcz'
+  [ "$(asked github.test "$mark" | wc -l)" -eq 1 ]
+  grep -q 'answers 429, too many requests from this address, until .*(10 min): going on with the rest' "$OUT/scan.log"
+  if grep -q 'waiting for' "$OUT/scan.log"; then return 1; fi
+  diff -r "$OUT/scan/site-before" "$SCAN_SITE"
+}
+check "GitHub answers 429: the files come from GitLab instead, without waiting" scan_changes_host
 
 scan_waits()
 {
-  # GitLab takes two requests, then refuses for three seconds.
-  limit gitlab.test 2 3
-  ASK_REMIND=1 scan
-  [ "$(grep -c 'answers 429, too many requests from this address: waiting until .* (1 min), as it asks' "$OUT/scan.log")" -eq 1 ]
+  # GitLab takes two requests, then refuses for eight seconds: longer
+  # than the other projects take, on a busy machine too.
+  limit gitlab.test 2 8
+  mark=$(requests_mark)
+  ASK_REMIND=1 scan 2
+  [ "$(grep -c 'answers 429, too many requests from this address, until .* (1 min): going on' "$OUT/scan.log")" -eq 1 ]
+  grep -q 'waiting for 127.0.0.1:[0-9]* until .* (1 min), as it asks: 3 project(s) left' "$OUT/scan.log"
   grep -q 'still waiting for 127.0.0.1' "$OUT/scan.log"
   grep -q 'asking 127.0.0.1:[0-9]* again' "$OUT/scan.log"
   [ ! -e "$FAKE/limit.gitlab.test" ]
+  # What it had asked for before isn't asked for again.
+  [ -z "$(asked gitlab.test "$mark" | grep -v '^429' | sort | uniq -d)" ]
+  [ -z "$(sort "$OUT/scan.log" | grep -v ' waiting for ' | uniq -d)" ]
   diff -r "$OUT/scan/site-before" "$SCAN_SITE"
 }
-check "a host that answers 429: the scan says until when it waits, then finishes with the same bytes" scan_waits
+check "a host that answers 429: the scan reads the others, says until when it waits, and finishes with the same bytes" scan_waits
+
+scan_waits_level_3()
+{
+  limit gitlab.test 9 8
+  mark=$(requests_mark)
+  scan 3
+  grep -q '^scan.sh: waiting for' "$OUT/scan.log"
+  # 200: a file that came. (GitLab refused one after its redirect.)
+  asked gitlab.test "$mark" | grep '^200' | sort > "$OUT/scan/asked"
+  [ "$(wc -l < "$OUT/scan/asked")" -gt 20 ]
+  [ -z "$(uniq -d "$OUT/scan/asked")" ]
+  diff -r "$OUT/scan/site-before" "$SCAN_SITE"
+}
+check "level 3 and a 429: what was downloaded before the wait isn't downloaded again" scan_waits_level_3
+
+scan_git_refused()
+{
+  # A project whose tags git asks the fake GitHub itself for.
+  echo "github $WEB/github.test/linic/none-tcz publisher.asc * tinycore" | cat - "$OUT/scan/repos.all" > "$OUT/scan/repos"
+  limit github.test 0 8
+  status=0
+  ASK_UNSAID=8 scan || status=$?
+  cp "$OUT/scan/repos.all" "$OUT/scan/repos"
+  # Put off, with hello-tcz, whose tags are on that host too; then asked
+  # again: that project doesn't exist.
+  [ "$status" -ne 0 ]
+  grep -q 'answers 429, .*: going on with the rest' "$OUT/scan.log"
+  grep -q 'waiting for 127.0.0.1:[0-9]* until .*: 2 project(s) left' "$OUT/scan.log"
+  grep -q "can't list .*/none-tcz.git's tags" "$OUT/scan.log"
+  diff -r "$OUT/scan/site-before" "$SCAN_SITE"
+}
+check "git answered 429 for a project's tags: that project is put off too" scan_git_refused
 
 scan_interrupted()
 {
@@ -986,11 +1169,11 @@ scan_interrupted()
   limit gitlab.test 0 60
   mkdir -p "$OUT/scan/tmp"
   cd "$OUT/scan/cwd"
-  TMPDIR=$OUT/scan/tmp "$REPO/tools/scan.sh" --cache "$OUT/scan/cache" "$OUT/scan/repos" "$OUT/scan/publishers" \
+  TMPDIR=$OUT/scan/tmp "$REPO/tools/scan.sh" --level 2 --cache "$OUT/scan/cache" "$OUT/scan/repos" "$OUT/scan/publishers" \
     "$OUT/scan/mirror.pem" "$SCAN_SITE" "$SUB" > "$OUT/scan.log" 2>&1 &
   pid=$!
   tries=0
-  until grep -q 'waiting until' "$OUT/scan.log"; do
+  until grep -q 'waiting for' "$OUT/scan.log"; do
     tries=$((tries + 1))
     [ "$tries" -lt 100 ] || return 1
     sleep 0.1
@@ -1021,26 +1204,43 @@ check "a damaged file in the cache is downloaded again" scan_cache_damaged
 scan_republished()
 {
   # Release 2 published again under the same tag, with another
-  # hello.tcz: the cache must not hide it.
+  # hello.tcz: level 1 can't know, level 2 must.
   mv "$GLR/2" "$OUT/scan/gl2" && mv "$GHR/2" "$OUT/scan/gh2"
   release "$GLR/2" "$GL" "$GH" 2 publisher@example.invalid "$SRC" hello.tcz
   # On GitLab only: two files with one version.
   cp -R "$OUT/scan/gh2" "$GHR/2"
+  no_change 1
   one=0
-  scan || one=$?
+  scan 2 || one=$?
   cp "$OUT/scan.log" "$OUT/scan/one.log"
   # On both hosts: the new file.
   rm -rf "$GHR/2" && cp -R "$GLR/2" "$GHR/2"
   both=0
-  scan || both=$?
+  scan 2 || both=$?
   cp "$T1/hello.tcz.pointer" "$OUT/scan/republished.pointer"
   rm -rf "$GLR/2" "$GHR/2" && mv "$OUT/scan/gl2" "$GLR/2" && mv "$OUT/scan/gh2" "$GHR/2"
-  scan
+  scan 2
   [ "$one" -ne 0 ] && grep -q 'hello.tcz 2 for tinycore: two different files with one version' "$OUT/scan/one.log"
   [ "$both" -eq 0 ] && grep -qx "sha256 $(sha "$SRC/hello.tcz")" "$OUT/scan/republished.pointer"
   diff -r "$OUT/scan/site-before" "$SCAN_SITE"
 }
-check "a release published again under the same tag is noticed, on one host (the scan stops) or on both (the new file)" scan_republished
+check "level 2: a release published again under the same tag is noticed, on one host (the scan stops) or on both (the new file)" scan_republished
+
+scan_tag_moved()
+{
+  # Published again on both hosts, and the tags moved to a new commit.
+  mv "$GLR/2" "$OUT/scan/gl2" && mv "$GHR/2" "$OUT/scan/gh2"
+  release "$GLR/2" "$GL" "$GH" 2 publisher@example.invalid "$SRC" hello.tcz
+  cp -R "$GLR/2" "$GHR/2"
+  for url in "$GL" "$GH"; do tag_in "$url" 2; done
+  scan
+  cp "$T1/hello.tcz.pointer" "$OUT/scan/moved.pointer"
+  rm -rf "$GLR/2" "$GHR/2" && mv "$OUT/scan/gl2" "$GLR/2" && mv "$OUT/scan/gh2" "$GHR/2"
+  scan 2
+  grep -qx "sha256 $(sha "$SRC/hello.tcz")" "$OUT/scan/moved.pointer"
+  diff -r "$OUT/scan/site-before" "$SCAN_SITE"
+}
+check "level 1: a release published again is noticed if its tag moved to another commit" scan_tag_moved
 
 scan_conflict()
 {
@@ -1049,7 +1249,7 @@ scan_conflict()
   cp "$GHR/2/SHA256SUMS" "$GHR/2/SHA256SUMS.sig" "$OUT/scan/"
   rm -rf "$GHR/2" && release "$GHR/2" "" "$GH" 2 publisher@example.invalid "$SRC" hello.tcz
   status=0
-  scan || status=$?
+  scan 2 || status=$?
   rm -rf "$GHR/2" && cp -R "$OUT/scan/2" "$GHR/2"
   [ "$status" -ne 0 ] && grep -q 'hello.tcz 2 for tinycore: two different files with one version' "$OUT/scan.log" \
     && diff -r "$OUT/scan/site-before" "$SCAN_SITE"
@@ -1075,14 +1275,19 @@ check "a host serving a changed .tcz: the scan stops, and the site stays as it w
 
 scan_rollback()
 {
-  # Release 2 deleted on both hosts (its tag stays): hello 1 again.
+  # Release 2 deleted on both hosts (its tag stays): hello 1 again, and
+  # level 1 doesn't bring hello 2 back from the cache.
+  scan 2
   mv "$GLR/2" "$OUT/scan/gl2" && mv "$GHR/2" "$OUT/scan/gh2"
   status=0
+  scan 2 || status=$?
+  cp "$T1/hello.tcz.pointer" "$OUT/scan/rolled.pointer"
   scan || status=$?
+  cmp "$OUT/scan/rolled.pointer" "$T1/hello.tcz.pointer" || status=1
   mv "$OUT/scan/gl2" "$GLR/2" && mv "$OUT/scan/gh2" "$GHR/2"
   [ "$status" -eq 0 ] && grep -qx "sha256 $(sha "$SRC/hello.tcz")" "$T1/hello.tcz.pointer"
 }
-check "a release deleted: its extensions roll back to the next release's" scan_rollback
+check "level 2: a release deleted, its extensions roll back to the next release's, and stay there at level 1" scan_rollback
 
 scan_tree_removed()
 {
@@ -1090,7 +1295,7 @@ scan_tree_removed()
   scan
   [ ! -e "$SCAN_SITE/tinycore-pentium2" ] && [ -f "$T1/hello.tcz.pointer" ]
 }
-check "a target no release offers any more: its tree goes" scan_tree_removed
+check "level 1, a line removed from repos: its target, which no release offers any more, goes" scan_tree_removed
 
 echo "== the front page: the clients from their own releases"
 

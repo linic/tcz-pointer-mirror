@@ -10,7 +10,7 @@ target, `TARGET/17.x/x86/tcz/`, which `tce-load` reads when
 `/opt/tcemirror` is `BASE/TARGET/`. `make scan` writes it; don't edit
 it by hand.
 
-It's empty in a fresh clone. `make scan` reads every release in
+It's empty in a fresh clone. `make scan` reads the releases in
 `repos` and writes the trees, with the signed pointers, the small
 files, the index files and the pages. No `.tcz` is kept here, not
 even the two clients: `index.html` tells a new user how to get them

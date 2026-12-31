@@ -11,7 +11,8 @@
 # Examples:
 #   make keygen KEY=~/.config/tcz-pointer-mirror/key.pem   once
 #   export MIRROR_KEY=~/.config/tcz-pointer-mirror/key.pem
-#   make scan             read the releases, write site/
+#   make scan             read the new releases, write site/
+#   make scan LEVEL=2     and notice those deleted or replaced
 #   make push CREATE=yes  once: create both projects, public, and push
 #   make publish-site     commit site/, push it to both hosts
 #   make verify           check every URL of every pointer
@@ -38,9 +39,13 @@ help: ## List the targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) \
 		| awk -F ':.*## ' '{ printf "  make %-22s %s\n", $$1, $$2 }'
 
-scan: ## Read the trusted releases and write site/, signed with MIRROR_KEY
+# What is asked again about the releases already read (tools/scan.sh):
+# 1, nothing; 2, each SHA256SUMS; 3, every file, from every host.
+LEVEL    = 1
+
+scan: ## Read the new releases, write site/ (LEVEL=2: check the old ones too, LEVEL=3: download all again)
 	@test -n "$(MIRROR_KEY)" || { echo "Set MIRROR_KEY, the mirror's private key: export MIRROR_KEY=~/.config/tcz-pointer-mirror/key.pem" >&2; exit 1; }
-	tools/scan.sh --cache $(BUILD)/cache \
+	tools/scan.sh --level $(LEVEL) --cache $(BUILD)/cache \
 		$(REPOS) $(PUBLISHERS) $(MIRROR_KEY) $(SITE) $(TCZ_SUB)
 	$(MAKE) dbs
 

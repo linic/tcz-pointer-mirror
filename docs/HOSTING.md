@@ -50,7 +50,9 @@ for something:
 
 | Command | Requests to gitlab.com |
 |---|---|
-| `make scan` | 1 for each release, 2 for one it hasn't seen (DESIGN.md, 26) |
+| `make scan` | 2 for each new release, none for the others (DESIGN.md, 26) |
+| `make scan LEVEL=2` | also 1 for each old release |
+| `make scan LEVEL=3` | 2 for each file: about 16 for each release |
 | `make verify-quick`, `make publish-site` | 2 for each GitLab link in the pointers |
 | `make verify` | the same, with the downloads |
 
@@ -138,14 +140,16 @@ bootstrap installs openssl first, so clients don't need plain http.
 
 ```sh
 export MIRROR_KEY=~/.config/tcz-pointer-mirror/key.pem
-make scan              # every release in repos -> site/, signed
+make scan              # what's new in repos -> site/, signed
 git diff --stat site   # what changed
 make publish-site      # every link answers? commit site/, push to gitlab and github
 make verify            # optional: download every link, check every hash
 ```
 
-Run it after each release you trust, and once a week, so a deleted
-release rolls back. Nothing is visible to users until the push.
+Run it after each release you trust, and with `make scan LEVEL=2` once a
+week, so a deleted release rolls back. If `make publish-site` says a link
+is gone, a release was deleted: `make scan LEVEL=2` takes it out. Nothing
+is visible to users until the push.
 
 ## Other hosts
 

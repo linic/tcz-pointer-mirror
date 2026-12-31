@@ -121,12 +121,24 @@ Each client is released from its own repository with tcz-kit (`make`,
 then `make publish`); `CLIENTS_GITLAB` and `CLIENTS_GITHUB` in
 `config.mk` say where, for the front page. The scan doesn't read them.
 
-Then, after each release you trust, and once a week:
+Then, after each release you trust:
 
 ```sh
-make scan              # read every release in repos, write site/
+make scan              # read what's new in repos, write site/
 make publish-site      # check every link answers, commit site/, push to both hosts
 ```
+
+`make scan` remembers what it read (`build/cache`). `LEVEL` says what it
+asks again about those releases:
+
+| | Asks the hosts for | Use it |
+|---|---|---|
+| `make scan` | new releases only, on new lines of `repos` and on old ones | after a release |
+| `make scan LEVEL=2` | also each old release's `SHA256SUMS`: notices one deleted, or published again under the same tag | once a week, and after deleting a release |
+| `make scan LEVEL=3` | every file again, from every host, and checks it | when you doubt a host, or the cache |
+
+A line removed from `repos`, or a key replaced in `publishers/`, counts at
+every level.
 
 `repos` lists the projects the mirror trusts, each with its
 publisher's GPG key (in `publishers/`) and the extension names it may
@@ -139,12 +151,14 @@ it downloads isn't the one `SHA256SUMS` lists, the scan stops and
 `site/` stays as it was.
 
 GitLab.com takes 60 requests an hour from an address without an
-account. The scan keeps what it downloads in `build/cache` and asks
-GitLab for one or two things a release. If a host refuses all the same,
-the scan says until when it waits, then goes on by itself:
+account. The scan reads GitHub's copies first, and asks GitLab for
+little. When a host refuses, the scan goes on with the other one, whose
+copies are the same files. It waits only when nothing else is left to
+read, then goes on by itself:
 
 ```
-scan.sh: gitlab.com answers 429, too many requests from this address: waiting until 11:30:35 (60 min), as it asks
+scan.sh: gitlab.com answers 429, too many requests from this address, until 11:30:35 (60 min): going on with the rest
+scan.sh: waiting for gitlab.com until 11:30:35 (60 min), as it asks: 4 project(s) left
 ```
 
 Ctrl-C is safe then: the next scan starts from the cache. GitLab gives
@@ -215,7 +229,7 @@ repository, or `LAB_DIR=`):
 make video                          # build/video.mp4
 ```
 
-The last time: `make check` clean, 59 host checks and 16 QEMU checks
+The last time: `make check` clean, 70 host checks and 16 QEMU checks
 passed, `make test-real` 8 of 8, and `make video` passed every check
 of its guest, a video of about 6 minutes. What each test covers, and
 what isn't tested, is in [docs/TESTING.md](docs/TESTING.md).
@@ -237,7 +251,7 @@ tools/                    the mirror's side (Debian, POSIX sh)
   update-dbs.sh           info.lst, md5.db.gz, tags.db.gz, ... (reproducible)
   make-index-html.sh      each tree's page
   verify-site.sh          download every URL of every pointer, check it
-  ask.sh                  one request, for scan.sh and verify-site.sh: waits when a host says to
+  ask.sh                  one request, for scan.sh and verify-site.sh; the wait when a host says to
   keygen.sh               the mirror's Ed25519 key
   push.sh                 the branch to both projects (make push), checked on each
 site/                     what GitLab Pages and GitHub Pages serve: the trees, index.html

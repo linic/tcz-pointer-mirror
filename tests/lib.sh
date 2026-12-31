@@ -151,6 +151,18 @@ bare_repo()
   git_config="$git_config url.$b_bare.insteadOf=$b_url.git"
 }
 
+# tag_in URL TAG: TAG on a new commit of URL.git, moved if it was there.
+# untag_in URL TAG: deletes it.
+tag_in()
+{
+  t_bare=$(bare_of "$1")
+  t_commit=$(git -C "$t_bare" -c user.name=t -c user.email=t@example.invalid \
+    commit-tree -m "for $2, $(date +%N)" "$(git -C "$t_bare" rev-parse 'refs/heads/main^{tree}')")
+  git -C "$t_bare" tag -f "$2" "$t_commit" > /dev/null
+}
+untag_in() { git -C "$(bare_of "$1")" tag -d "$2" > /dev/null; }
+bare_of() { for pair in $git_config; do [ "${pair#*=}" != "$1.git" ] || { pair=${pair%%=*}; pair=${pair#url.}; echo "${pair%.insteadOf}"; }; done; }
+
 # gitenv: makes every git command after it read the bare repositories.
 gitenv()
 {

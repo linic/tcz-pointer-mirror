@@ -173,6 +173,7 @@ class Handler(BaseHTTPRequestHandler):
         path = os.path.join(self.server.root, "limit." + self.vhost)
         with self.server.log_lock:
             if self.vhost not in HOSTS or not os.path.isfile(path):
+                self.server.lifts.pop(self.vhost, None)
                 return False
             with open(path) as f:
                 left, seconds = (int(x) for x in f.read().split())

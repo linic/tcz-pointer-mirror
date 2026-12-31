@@ -432,9 +432,9 @@ account, which section 26 lives with.
 
 The cost: nothing updates while the operator is away. A new release
 waits for the next scan, so the operator runs it after each release
-they trust, and once a week to catch a deleted one. If the machine is
-lost, the site keeps serving what it has, and the key's offline backup
-lets another machine take over.
+they trust, and at level 2 once a week to catch a deleted one (section
+26). If the machine is lost, the site keeps serving what it has, and
+the key's offline backup lets another machine take over.
 
 ## 19. A list of trusted projects, each with its key
 
@@ -456,8 +456,8 @@ kept in a cache by sha256 (section 26).
 - **A downloaded file that isn't the one `SHA256SUMS` lists stops the
   scan** (tested): it's a broken or attacked host, which the operator
   should see before publishing. The scan downloads one copy, GitHub's
-  when both hosts have the release; `make verify` downloads and checks
-  every host's.
+  when both hosts have the release; at level 3 it downloads and checks
+  every host's (26).
 
 The cost: a project appears on the mirror only once the operator adds
 its line, and its key file is the operator's to get from the
@@ -475,7 +475,8 @@ ordered with `sort -V`):
 - **by version, not by date**, so a fix to an older line (0.10.1 after
   0.11.0) doesn't replace the newer one;
 - **deleting a release rolls its extensions back** to the next
-  highest release at the next scan (tested).
+  highest release: at the next scan if its tag is deleted too, else at
+  the next one of level 2 (tested, both).
 
 ## 21. GitLab's and GitHub's copies, merged
 
@@ -499,7 +500,7 @@ asks for `MIRROR/17.x/x86/tcz/` (on a Pentium II too), so the target
 can only live in the mirror's base URL. A release's pointer says its
 target; an older release takes the target `repos` gives it.
 
-A tree no release offers any more goes at the next scan (tested).
+A tree goes at the scan that finds no release for it (tested).
 
 On the machine, `tcz-pointer-fetch` tries each pointer mirror's tree
 for each target the machine runs, best first: the conf's `targets`
@@ -581,14 +582,14 @@ official mirror would still be the better source in the long run,
 since its maintainers are a second party that neither of the
 mirror's accounts is.
 
-## 26. The scan asks for little, and says when it waits
+## 26. The scan asks for little, and has three levels
 
 GitLab.com takes 60 requests an hour from an address without an account,
 release links included, then answers 429 with `Retry-After: 3600`
 ([HOSTING.md](HOSTING.md) has the limits). A release of one extension is
 8 files to read, and each GitLab link is two requests, the link and the
 upload it redirects to: a handful of releases would use up the hour. So
-the scan avoids asking GitLab for what it can know otherwise:
+the scan avoids asking for what it can know otherwise:
 
 - **Every file is cached by sha256.** `SHA256SUMS` is signed and names
   each file's hash, so a file with that hash is the right one, whichever
@@ -601,30 +602,58 @@ the scan avoids asking GitLab for what it can know otherwise:
 - **The signature is cached by the hash of the `SHA256SUMS` it signs**,
   once `gpgv` accepted it. `gpgv` still runs at every scan, with the key
   `publishers/` holds then.
-- **`SHA256SUMS` is asked for at every scan.** It could be cached by tag,
-  but then a release deleted, or published again under the same tag,
-  would go unnoticed, and both matter (20, 21). On GitLab one request is
-  enough: the link redirects to `.../uploads/ID/SHA256SUMS`, where ID is
-  32 random digits, one per upload. The same address is a file the cache
-  has; another address is a new file; 404 is a deleted release (all
-  three tested).
+- **A release is remembered** by its project, tag and commit, with the
+  `SHA256SUMS` it had.
 
-That makes one request to GitLab for each release of each project, and
-two for a release the scan sees for the first time.
+What the scan does with a release it remembers is its level:
 
-When a host refuses all the same, `tools/ask.sh` prints until when it
-waits, a line every ten minutes, and goes on by itself (tested).
-`curl --retry` waits too, but with `--silent` it says nothing. The scan
-waits as long as the host asks and as often as needed, since stopping
-would only put the same wait on the operator. Stopping it by hand loses
-nothing: the cache keeps what came, the work folder is removed and
-`site/` hasn't changed (tested).
+| Level | Asked again | Notices | Requests to GitLab |
+|---|---|---|---|
+| 1, the default | nothing | new releases, on new and old lines; a tag deleted or moved | 2 a new release, 0 an old one |
+| 2 | `SHA256SUMS` | also a release deleted, or published again, with its tag as it was | 1 an old release |
+| 3 | every file, on every host | also a host that changed a file | 2 a file |
 
-The costs: every tag is asked about at every scan, old releases too, so
-past about 60 releases on GitLab a scan includes a wait. A token would
-raise the limit to thousands an hour, but it would be a secret for the
-scan to hold. And a release that is only on GitLab costs two requests a
-file, the first time.
+Level 1 finds new releases on old lines with `git ls-remote`, which
+GitLab doesn't count in the 60, rather than reading only the new lines
+of `repos`: a new version of a project already listed is the most
+common change of all, and would be missed.
+
+Level 2 needs one request a release on GitLab, not two: the link
+redirects to `.../uploads/ID/SHA256SUMS`, where ID is 32 random digits,
+one per upload. The same address is a file the cache has; another
+address is a new file; 404 is a deleted release (all three tested).
+
+Every level makes the trees from all the releases of all the lines, the
+remembered ones too. So they write the same bytes when nothing changed
+(tested), and a line removed from `repos` counts at once. Without a
+cache (a new machine, `make clean`), nothing is remembered and level 1
+reads everything.
+
+**When a host refuses**, the project is put off and the scan goes on.
+If GitHub refuses, the files then come from GitLab, and the other way
+round, since both fill the same cache; GitHub's project, tried again,
+may have nothing left to ask for (tested). Only when every project left
+needs a host that refuses does the scan wait, saying until when, with a
+line every ten minutes. What a scan already asked for, it doesn't ask
+for again after a wait, at level 3 either (tested), so a scan that needs
+several hours of requests gets to its end. It waits as long as the host
+asks, and two seconds more: a moment early would cost another hour.
+
+The scan never leaves out the link of a host that refuses, since a
+pointer with one link has no second host to fall back on. Stopping it by
+hand while it waits loses nothing: the cache keeps what came, the work
+folder is removed and `site/` hasn't changed (tested).
+
+`curl --retry` waits too, but with `--silent` it says nothing, and it
+can't go on with something else.
+
+The costs: between two scans of level 2, a deleted release can stay in
+the pointers. `make publish-site` finds it before pushing, because its
+links no longer answer, and so does the daily check (16). A tag without
+a release is asked about at every scan, since the release may come
+later. And a scan of level 3 is long: past three or four releases it
+includes a wait. A token would raise GitLab's limit to thousands an
+hour, but it would be a secret for the scan to hold.
 
 Tiny Core machines have the same limit, each for its own address.
 There a 429 is only a link that failed: `tcz-pointer-fetch` takes the
@@ -646,6 +675,6 @@ next one, GitHub's (3).
 | A publisher using another's extension name | the names in `repos` (19) |
 | Two different files with one version | the scan stops (21) |
 | A wrong file published by you | `verify.d` checks (13), and only partly |
-| A file disappears from a host | the daily check (16); a deleted release rolls back (20) |
-| A host refuses because it was asked too much | the scan waits, and says so (26); a machine takes the next URL (3) |
+| A file disappears from a host | the daily check (16); a deleted release rolls back at level 2 (20, 26) |
+| A host refuses because it was asked too much | the scan reads the other host, then waits, and says so (26); a machine takes the next URL (3) |
 | Old signed pointers replayed | nothing yet (12) |

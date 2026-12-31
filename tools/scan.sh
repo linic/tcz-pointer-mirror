@@ -7,7 +7,21 @@
 # tree per target, site/TARGET/17.x/x86/tcz/, each pointer signed with
 # the mirror's key. "make scan" runs it on the operator's machine.
 #
-#   tools/scan.sh [--cache DIR] REPOS PUBLISHERS MIRROR_KEY SITE SUB
+#   tools/scan.sh [--level N] [--cache DIR] REPOS PUBLISHERS MIRROR_KEY SITE SUB
+#
+# --level N: what is asked again about the releases already read, which
+# the cache remembers:
+#
+#   1  nothing, the default. Only tags it hasn't read are read: those of a
+#      new line in REPOS, and new ones on the old lines.
+#   2  each release's SHA256SUMS. It notices a release that was deleted,
+#      or published again under the same tag.
+#   3  everything: each file is downloaded again from each host, and
+#      checked, as if there were no cache.
+#
+# Whatever the level, the trees are made from every release of every
+# line, and the signatures are checked with the keys PUBLISHERS holds
+# now: a line removed, NAMES changed or a key replaced counts at once.
 #
 # REPOS lists the projects to read, one a line (# starts a comment):
 #
@@ -26,18 +40,21 @@
 # MIRROR_KEY is the mirror's Ed25519 private key, a file on this
 # machine only. SITE is the site/ directory; SUB, 17.x/x86/tcz.
 # --cache DIR: where downloaded files are kept (build/cache by
-# default), so each is downloaded once:
-#   SHA256             a file a SHA256SUMS lists, under its sha256
+# default). Names in it, where SHA256 is 64 digits:
+#   SHA256             a file, under its own sha256
 #   SHA256.sig         the signature of the SHA256SUMS with that sha256
-#   upload-SHA256      the SHA256SUMS at a GitLab upload's address,
-#                      under the sha256 of that address
+#   release-SHA256     which SHA256SUMS a release has (its sha256), under
+#                      the sha256 of "URL TAG COMMIT"
+#   upload-SHA256      the same for a GitLab upload, under the sha256 of
+#                      its address
 #
 # For each project, GitHub's first, then in REPOS' order:
 #   1. its tags, with git ls-remote: no account, and GitLab's limit on
 #      requests without one doesn't count git's;
-#   2. each tag's SHA256SUMS and SHA256SUMS.sig, from its release
-#      links. A tag without SHA256SUMS isn't a release, and is
-#      skipped. A signature that doesn't check against KEY alone
+#   2. each tag's SHA256SUMS and SHA256SUMS.sig, from the cache or from
+#      its release links. A tag without SHA256SUMS isn't a release: it
+#      is skipped, and asked about again at the next scan, whatever
+#      the level. A signature that doesn't check against KEY alone
 #      (gpgv), or none: the release is skipped, with a warning;
 #   3. for each .tcz SHA256SUMS lists that NAMES allows: its publisher
 #      pointer if SHA256SUMS lists one (its target and URLs), else the
@@ -53,18 +70,23 @@
 #
 # GitHub's projects are read first because GitLab.com takes 60 requests
 # an hour without an account. A release on both hosts has the same
-# files, so GitHub's copy fills the cache, and GitLab is only asked
-# whether its SHA256SUMS is still the same: one request a release. When a
-# host still refuses, the scan says so and waits (tools/ask.sh).
-# Stopping it then loses nothing: the next one starts from the cache.
+# files, so GitHub's copy fills the cache, and GitLab is only asked for
+# its SHA256SUMS.
+#
+# A host that refuses (429, too many requests) doesn't stop the others:
+# the project is put off, and the scan goes on with the next ones. If
+# GitHub refuses, its files then come from GitLab. The projects put off
+# are read again from the cache, and the scan waits, saying so, only
+# once all those left need a host that refuses. Stopping it then loses
+# nothing: the next one starts from the cache.
 #
 # The new trees are written next to SITE and moved in only once all of
 # them are made, so a scan that stops leaves SITE as it was. Trees
 # of targets that no release offers any more are removed.
 #
-# Needs git, curl 7.84 or newer, gpg and gpgv, openssl, sha256sum and md5sum, sort
-# -V (GNU coreutils), unsquashfs (squashfs-tools, for a missing
-# .list).
+# Needs git, curl 7.84 or newer, gpg and gpgv, openssl, sha256sum,
+# md5sum and sort -V (GNU coreutils), unsquashfs (squashfs-tools, for a
+# missing .list).
 #
 # Runs on the operator's machine (docs/DESIGN.md, "The scan").
 ##################################################################
@@ -75,6 +97,10 @@ export LC_ALL=C
 TOOLS=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=tools/ask.sh
 . "$TOOLS/ask.sh"
+# A host that refuses is handled here: ask doesn't wait.
+ASK_WAIT=no
+# scan_project's exit status when its project is put off.
+PUT_OFF=75
 
 die()
 {
@@ -82,19 +108,23 @@ die()
   exit 1
 }
 
+# say, warn: a message, once. A project put off is read again from its
+# first tag, and would repeat them.
 say()
 {
+  if grep -qxF -e "$*" "$work/said"; then return 0; fi
+  echo "$*" >> "$work/said"
   echo "scan.sh: $*"
 }
 
 warn()
 {
-  echo "scan.sh: WARNING: $*" >&2
+  say "WARNING: $*" >&2
 }
 
 usage()
 {
-  die "usage: tools/scan.sh [--cache DIR] REPOS PUBLISHERS MIRROR_KEY SITE SUB"
+  die "usage: tools/scan.sh [--level 1|2|3] [--cache DIR] REPOS PUBLISHERS MIRROR_KEY SITE SUB"
 }
 
 valid_target()
@@ -109,11 +139,91 @@ sha256_of()
   sha256sum "$1" | cut -d ' ' -f 1
 }
 
+# hash_of TEXT: TEXT's sha256, a file name for anything.
+hash_of()
+{
+  printf '%s' "$1" | sha256sum | cut -d ' ' -f 1
+}
+
+###################################################### the cache
+
+# from_cache SUM FILE: the file with that sha256, into FILE; 1 if the
+# cache hasn't got it. It is hashed again, so a damaged one isn't used.
+from_cache()
+{
+  [ -f "$cache/$1" ] && [ "$(sha256_of "$cache/$1")" = "$1" ] && cp "$cache/$1" "$2"
+}
+
+# remember NAME FILE: puts FILE in the cache, and NAME says which it is.
+# remembered NAME FILE: that file, into FILE; 1 if there is none.
+remember()
+{
+  sum=$(sha256_of "$2")
+  { cp "$2" "$cache/$sum.part" && mv "$cache/$sum.part" "$cache/$sum" && echo "$sum" > "$cache/$1"; } \
+    || die "can't write to $cache"
+}
+
+remembered()
+{
+  [ -f "$cache/$1" ] && from_cache "$(head -n 1 "$cache/$1")" "$2"
+}
+
+# done_now URL, was_done URL: what this scan already asked for. A
+# project put off is read again from its first tag: what it asked for
+# isn't asked again, even at levels 2 and 3.
+done_now() { : > "$work/done/$(hash_of "$1")"; }
+was_done() { [ -e "$work/done/$(hash_of "$1")" ]; }
+
+# usable URL: may the cache stand for URL? At level 3, only if this scan
+# put it there.
+usable() { [ "$level" -lt 3 ] || was_done "$1"; }
+
+###################################################### the hosts
+
+# request FILE URL [CURL-OPTION...]: ask, for a host that may refuse.
+request()
+{
+  may_ask "$refusal"
+  ask "$@" || case $? in
+    2) refused "$refusal" ;;
+    *) die "couldn't download $2: $ask_error" ;;
+  esac
+}
+
+# A refusal is a file, "UNTIL HOST": one for a host's web requests
+# ($refusal), and one for git's ($refusal.git), which GitLab counts
+# apart.
+#
+# may_ask REFUSAL: puts the project off if the host still refuses,
+# without asking it.
+may_ask()
+{
+  [ -f "$1" ] || return 0
+  read -r until _ < "$1"
+  [ "$until" -le "$(date +%s)" ] || put_off "$1"
+}
+
+# refused REFUSAL: the host has just refused, until ask_until.
+refused()
+{
+  echo "$ask_until $ask_host" > "$1"
+  ask_say "$ask_host answers 429, too many requests from this address," \
+    "until $(ask_clock "$ask_until"): going on with the rest"
+  put_off "$1"
+}
+
+# put_off REFUSAL: ends scan_project, saying what it needs.
+put_off()
+{
+  cat "$1" >> "$work/needs"
+  exit "$PUT_OFF"
+}
+
 # fetch URL FILE: 0 when it came, 1 when the server says it isn't
-# there (404), a stop on anything else, after ask's tries and waits.
+# there (404), a stop on anything else.
 fetch()
 {
-  ask "$2" "$1" --location || die "couldn't download $1: $ask_error"
+  request "$2" "$1" --location
   case $ask_code in
     200) return 0 ;;
     404) rm -f "$2"; return 1 ;;
@@ -165,52 +275,84 @@ sum_of()
 }
 
 # listed NAME FILE: NAME, which the release's SHA256SUMS lists, into
-# FILE: from the cache, else downloaded, checked and cached. The
-# cached file is hashed again, so a damaged one is downloaded again.
+# FILE: from the cache, else downloaded, checked and cached.
 listed()
 {
+  link=$downloads/$1
   sum=$(sum_of "$1")
-  if [ ! -f "$cache/$sum" ] || [ "$(sha256_of "$cache/$sum")" != "$sum" ]; then
-    case $1 in *.tcz) say "$1 ($tag): downloading $downloads/$1" ;; esac
-    fetch "$downloads/$1" "$cache/$sum.part" || die "$downloads/$1: listed in SHA256SUMS, not there"
-    got=$(sha256_of "$cache/$sum.part")
-    [ "$got" = "$sum" ] || { rm -f "${cache:?}/${sum:?}.part"; die "$downloads/$1 has sha256 $got, not SHA256SUMS' $sum"; }
-    mv "$cache/$sum.part" "$cache/$sum"
-  fi
+  if usable "$link" && from_cache "$sum" "$2"; then return 0; fi
+  case $1 in *.tcz) say "$1 ($tag): downloading $link" ;; esac
+  part=$cache/$sum.part
+  fetch "$link" "$part" || die "$link: listed in SHA256SUMS, not there"
+  got=$(sha256_of "$part")
+  [ "$got" = "$sum" ] || die "$link has sha256 $got, not SHA256SUMS' $sum"
+  mv "$part" "$cache/$sum"
+  done_now "$link"
   cp "$cache/$sum" "$2"
 }
 
 # The release's SHA256SUMS, into $rel; 1 if there is none.
 #
-# It is asked for at every scan, because that is how a release deleted
-# or published again under the same tag is noticed. On GitLab, one
-# request is enough: a release link redirects to an upload,
+# At level 1, the cache answers for a release it remembers. $commit, what
+# the tag points at, is part of what it goes by: a tag moved to
+# another commit is a new release.
+#
+# At levels 2 and 3 the host is asked, and a release that is gone is
+# forgotten, so that level 1 doesn't bring it back.
+fetch_sums()
+{
+  link=$downloads/SHA256SUMS
+  release=release-$(hash_of "$url $tag $commit")
+  asked=yes
+  if was_done "$link"; then
+    remembered "$release" "$rel/SHA256SUMS"
+    return
+  fi
+  if [ "$level" -eq 1 ] && remembered "$release" "$rel/SHA256SUMS"; then
+    asked=
+    return 0
+  fi
+  if ask_sums; then
+    remember "$release" "$rel/SHA256SUMS"
+    done_now "$link"
+  else
+    forget "$release"
+    done_now "$link"
+    return 1
+  fi
+}
+
+forget()
+{
+  rm -f "${cache:?}/${1:?}"
+}
+
+# Asks the host for SHA256SUMS. On GitLab, one request is enough for a
+# file the cache has: a release link redirects to an upload,
 # .../uploads/ID/SHA256SUMS, and every upload has an ID of its own, 32
 # random digits. The same address is the same file; a file published
 # again has another; a deleted release answers 404.
-fetch_sums()
+ask_sums()
 {
   if [ "$host" = gitlab ]; then
-    ask "$rel/redirect" "$downloads/SHA256SUMS" || die "couldn't ask for $downloads/SHA256SUMS: $ask_error"
+    request "$rel/redirect" "$link"
     [ "$ask_code" != 404 ] || return 1
-    upload=$ask_next
-    id=${upload%/SHA256SUMS}
+    address=$ask_next
+    id=${address%/SHA256SUMS}
     id=${id##*/uploads/}
     case $id in
       *[!0-9a-f]*) ;;
       ????????????????????????????????)
-        known=$cache/upload-$(printf '%s' "$upload" | sha256sum | cut -d ' ' -f 1)
-        if [ ! -f "$known" ]; then
-          fetch "$upload" "$known.part" || return 1
-          mv "$known.part" "$known"
-        fi
-        cp "$known" "$rel/SHA256SUMS"
+        upload=upload-$(hash_of "$address")
+        if [ "$level" -lt 3 ] && remembered "$upload" "$rel/SHA256SUMS"; then return 0; fi
+        fetch "$address" "$rel/SHA256SUMS" || return 1
+        remember "$upload" "$rel/SHA256SUMS"
         return 0
         ;;
     esac
     # Not an upload (a link to a package, say): downloaded each time.
   fi
-  fetch "$downloads/SHA256SUMS" "$rel/SHA256SUMS"
+  fetch "$link" "$rel/SHA256SUMS"
 }
 
 # Is the release's SHA256SUMS signed by its publisher? Checked at every
@@ -220,10 +362,12 @@ fetch_sums()
 signed()
 {
   sig=$cache/$(sha256_of "$rel/SHA256SUMS").sig
-  if [ -f "$sig" ] && gpgv --keyring "$keyring" "$sig" "$rel/SHA256SUMS" > /dev/null 2>&1; then
+  link=$downloads/SHA256SUMS.sig
+  if usable "$link" && [ -f "$sig" ] \
+    && gpgv --keyring "$keyring" "$sig" "$rel/SHA256SUMS" > /dev/null 2>&1; then
     return 0
   fi
-  if ! fetch "$downloads/SHA256SUMS.sig" "$rel/SHA256SUMS.sig"; then
+  if ! fetch "$link" "$rel/SHA256SUMS.sig"; then
     warn "$url $tag: no SHA256SUMS.sig: skipped"
     return 1
   fi
@@ -232,6 +376,7 @@ signed()
     return 1
   fi
   cp "$rel/SHA256SUMS.sig" "$sig"
+  done_now "$link"
 }
 
 # One .tcz of a release: its record, in $records, and its files in a
@@ -241,7 +386,7 @@ take()
   name=$1
   want=$(sum_of "$name")
   count=$((count + 1))
-  rec=$work/rec/$count
+  rec=$work/rec/$line/$count
   mkdir -p "$rec"
   : > "$rec/urls"
   target=$default_target
@@ -275,9 +420,32 @@ take()
     [ -z "$(sum_of "$companion")" ] || listed "$companion" "$rec/$companion"
   done
   echo "$source" > "$rec/source"
-  printf '%s %s %s %s %s %s\n' "$name" "$target" "$tag" "$want" "$count" "$line" >> "$records"
+  printf '%s %s %s %s %s %s\n' "$name" "$target" "$tag" "$want" "$line/$count" "$line" >> "$records.$line"
 }
 
+# The project's tags, into $refs: "COMMIT refs/tags/TAG" a line. Listed
+# once a scan.
+list_tags()
+{
+  if [ ! -f "$work/refs/$line" ]; then
+    may_ask "$refusal.git"
+    if ! GIT_TERMINAL_PROMPT=0 git ls-remote --tags "$url.git" > "$work/refs/part" 2> "$work/refs/error"; then
+      cat "$work/refs/error" >&2
+      # git doesn't pass Retry-After on.
+      if grep -q 'returned error: 429' "$work/refs/error"; then
+        ask_url=$url.git ask_after=
+        ask_refused
+        refused "$refusal.git"
+      fi
+      die "can't list $url.git's tags: is the project there, and public?"
+    fi
+    mv "$work/refs/part" "$work/refs/$line"
+  fi
+  refs=$(cat "$work/refs/$line")
+}
+
+# One line of REPOS, run in a subshell: it exits with PUT_OFF when its
+# host refuses, and is run again later, from the start.
 scan_project()
 {
   host=$1
@@ -289,21 +457,28 @@ scan_project()
   case $url in http://*/*|https://*/*) ;; *) die "$repos: '$url' isn't a project URL" ;; esac
   [ -f "$publishers/$key" ] || die "$repos: no $publishers/$key, $url's publisher key"
   valid_target "$default_target" || die "$repos: '$default_target' can't be a target"
-  keyring=$work/keys/$(echo "$url" | sha256sum | cut -c 1-16).gpg
-  mkdir -p "$work/keys"
+  server=${url#*://}
+  server=${server%%/*}
+  refusal=$work/refused/$host-$server
+  keyring=$work/keys/$line.gpg
   gpg --dearmor < "$publishers/$key" > "$keyring"
+  count=0
+  rm -rf "${work:?}/rec/${line:?}"
+  : > "$records.$line"
+  : > "$work/known/$line"
 
-  refs=$(GIT_TERMINAL_PROMPT=0 git ls-remote --tags "$url.git") \
-    || die "can't list $url.git's tags: is the project there, and public?"
+  list_tags
   tags=$(printf '%s\n' "$refs" | sed -n 's|^[0-9a-f]*	refs/tags/||p' | sed 's/\^{}$//' | sort -u)
   for tag in $tags; do
     case $tag in *[!A-Za-z0-9._+-]*) warn "$url: tag '$tag' skipped: not a plain name"; continue ;; esac
+    commit=$(printf '%s\n' "$refs" | awk -v r="refs/tags/$tag" '$2 == r { print $1; exit }')
     downloads=$(downloads_of "$host" "$url" "$tag")
     rel=$work/release
     rm -rf "$rel"
     mkdir -p "$rel"
     fetch_sums || continue
-    signed || continue
+    # Not remembered: the next scan reads it again.
+    signed || { forget "$release"; continue; }
     # The sha256 values name files in the cache: 64 hexadecimal digits.
     awk 'NF != 2 || length($1) != 64 || $1 ~ /[^0-9a-f]/ { exit 1 }' "$rel/SHA256SUMS" \
       || die "$url $tag: SHA256SUMS has a line that isn't SHA256 FILE"
@@ -323,7 +498,7 @@ scan_project()
         warn "$url $tag: $name isn't one of its allowed names ($names): left out"
       fi
     done
-    say "$url $tag: read"
+    if [ -n "$asked" ]; then say "$url $tag: read"; else echo "$tag" >> "$work/known/$line"; fi
   done
 }
 
@@ -364,6 +539,18 @@ write_trees()
   done
 }
 
+# wait_for_host LEFT: the LEFT projects all need a host that refuses.
+# Waits for the one that comes back first.
+wait_for_host()
+{
+  read -r until name << EOF
+$(sort -n "$work/needs" | head -n 1)
+EOF
+  [ "$until" -gt "$(date +%s)" ] || return 0
+  ask_say "waiting for $name until $(ask_clock "$until"), as it asks: $1 project(s) left"
+  ask_wait "$name" "$until"
+}
+
 # The client and the list of mirrors it trusts: tcz-pointer-fetch
 # never takes them from a pointer mirror, so none is written, whoever
 # publishes them. A new user installs them by hand from their own
@@ -373,14 +560,17 @@ PROTECTED="tcz-pointer-fetch.tcz pointer-mirrors.tcz"
 main()
 {
   cache=build/cache
+  level=1
   while [ $# -gt 0 ]; do
     case $1 in
+      --level) [ $# -ge 2 ] || usage; level=$2; shift 2 ;;
       --cache) [ $# -ge 2 ] || usage; cache=$2; shift 2 ;;
       --*) usage ;;
       *) break ;;
     esac
   done
   [ $# -eq 5 ] || usage
+  case $level in 1|2|3) ;; *) usage ;; esac
   repos=$1
   publishers=$2
   mirror_key=$3
@@ -397,16 +587,45 @@ main()
   trap 'exit 130' INT TERM
   new=$work/site
   records=$work/records
-  : > "$records"
-  count=0
+  : > "$work/said"
+  mkdir "$work/done" "$work/keys" "$work/known" "$work/refs" "$work/refused"
+  # Line 0: nothing, for an empty REPOS.
+  : > "$records.0"
+  : > "$work/known/0"
   # REPOS: five words a line; # and blank lines skipped. Each line gets
   # its number, and GitHub's lines go first.
   awk '!/^[[:space:]]*(#|$)/ { print ($1 != "github"), ++n, $0 }' "$repos" | sort -k 1,1n -k 2,2n > "$work/repos"
-  while read -r _ line h u k n t extra; do
-    [ -z "${extra:-}" ] || die "$repos: more than five words on the line for $u"
-    [ -n "$t" ] || die "$repos: fewer than five words on the line for $u"
-    scan_project "$h" "$u" "$k" "$n" "$t" < /dev/null
-  done < "$work/repos"
+  # In turns: each reads the lines it can, and keeps the others for the
+  # next one.
+  while [ -s "$work/repos" ]; do
+    : > "$work/later"
+    : > "$work/needs"
+    while read -r order line h u k n t extra; do
+      [ -z "${extra:-}" ] || die "$repos: more than five words on the line for $u"
+      [ -n "$t" ] || die "$repos: fewer than five words on the line for $u"
+      # Not "( ... ) || status=$?": set -e doesn't work inside that.
+      set +e
+      (set -e; scan_project "$h" "$u" "$k" "$n" "$t") < /dev/null
+      status=$?
+      set -e
+      case $status in
+        0) ;;
+        "$PUT_OFF") echo "$order $line $h $u $k $n $t" >> "$work/later" ;;
+        *) exit "$status" ;;
+      esac
+    done < "$work/repos"
+    before=$(wc -l < "$work/repos")
+    left=$(wc -l < "$work/later")
+    mv "$work/later" "$work/repos"
+    # A line that was read may have cached what another needs, so the
+    # others are tried again before waiting.
+    [ "$left" -lt "$before" ] || wait_for_host "$left"
+  done
+
+  cat "$records".* > "$records"
+  known=$(cat "$work"/known/* | wc -l)
+  [ "$known" -eq 0 ] \
+    || say "$known release(s) read before, not asked about again (--level 2 notices one deleted or replaced)"
 
   write_trees
   [ -d "$new" ] || die "no release offered anything: nothing to write (is REPOS empty?)"

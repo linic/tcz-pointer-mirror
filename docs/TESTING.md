@@ -55,7 +55,7 @@ runs for real: `git ls-remote`, curl, `gpgv`, `openssl`.
 
 ## make test (tests/host/run.sh)
 
-59 checks. The index tools: copies in two hosts' folders, the
+70 checks. The index tools: copies in two hosts' folders, the
 pointer's shape and URL order, the pointer's lines (target, sha256
 only, source; bad ones refused), the index files, writing twice
 changes no byte, `verify-site.sh` (noticing a modified file, a pointer
@@ -82,14 +82,27 @@ serving a changed `.tcz` each stopping the scan with the site
 unchanged, a deleted release rolling back, and a tree no release offers
 any more going away.
 
-What the scan asks for: a release on both hosts read from GitHub, with
-GitLab asked only for `SHA256SUMS`; a second scan asking for each
-`SHA256SUMS` alone, once on GitLab, and writing the same bytes; a
-damaged file in the cache downloaded again; a release published again
-under the same tag noticed, on one host or both. And a host that
-answers 429: the scan says until when it waits, finishes with the same
-bytes, and when it's stopped while waiting leaves no work folder and
-the site as it was.
+What the scan asks for, each time read in the fake hosts' log:
+
+- a release on both hosts: read from GitHub, with GitLab asked only for
+  `SHA256SUMS`;
+- level 1: nothing about the releases already read; a line added to
+  `repos`, only its releases; a new release on an old line, only that
+  one; a tag moved to another commit, read again; a line removed, out;
+- level 2: each `SHA256SUMS` alone, once on GitLab; a release published
+  again under the same tag noticed, on one host or both; a deleted one
+  rolled back, and not brought back by level 1;
+- level 3: every file, once from each host, and a file only GitLab
+  changed stopping the scan;
+- all three writing the same bytes when nothing changed, and a damaged
+  file in the cache downloaded again.
+
+And a host that answers 429: GitHub refusing, and the files coming from
+GitLab without a wait; the scan saying until when it waits, finishing
+with the same bytes, and not asking twice for what it had; git refused
+for a project's tags; the time to ask again never a moment early; and a
+scan stopped while it waits leaving no work folder and the site as it
+was.
 
 The front page: each client's commands from GitLab and from GitHub,
 each checked against the other host's md5, and the trees; those
