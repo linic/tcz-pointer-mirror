@@ -1,0 +1,31 @@
+Title:          espeak-ng.tcz
+Description:    Text to speech in six languages
+Version:        1.52.0
+Author:         Jonathan Duddington, Reece H. Dunn and others
+Original-site:  https://github.com/espeak-ng/espeak-ng
+Copying-policy: GPL-3.0-or-later
+Size:           904K
+Extension_by:   linic@hotmail.ca
+Tags:           speech tts voice sound audio
+Comments:       eSpeak NG reads text aloud in English, French,
+                Italian, German, Spanish and Japanese (kana only).
+                It writes the sound; aplay, from alsa.tcz, plays it:
+                  tce-load -wi alsa alsa-config
+                  espeak-ng -v fr --stdout "bonjour" | aplay
+                With alsa.tcz alone: aplay -D plughw:0,0
+                If it's silent, unmute Master and PCM: alsamixer
+                ----------
+                Voices: espeak-ng --voices. Variants: -v fr+f3
+                To a file: espeak-ng -w hello.wav "hello"
+                ----------
+                alsa.tcz isn't in a .dep: writing WAV files doesn't
+                need it, and it names alsa-modules-KERNEL.tcz, which
+                a kernel of your own may not have.
+                ----------
+                Built for an i486, in C, without upstream's C++ voice
+                engine (speechPlayer), pcaudiolib, sonic and mbrola.
+                ----------
+                Built using the method described here:
+                  https://gitlab.com/linichotmailca/espeak-ng-tcz
+Change-log:     2026/12/27 First version, 1.52.0
+Current:        2026/12/27 First version, 1.52.0

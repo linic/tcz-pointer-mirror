@@ -1,0 +1,9 @@
+version tcz-pointer/1
+name espeak-ng.tcz
+target tinycore
+size 925696
+sha256 f9c0da46c1f056eb36d8cebafa9a312ac127070e626791f20ec76fdb8e220440
+source https://gitlab.com/linichotmailca/espeak-ng-tcz/-/releases/1.52.0
+url https://gitlab.com/linichotmailca/espeak-ng-tcz/-/releases/1.52.0/downloads/espeak-ng.tcz
+url https://github.com/linic/espeak-ng-tcz/releases/download/1.52.0/espeak-ng.tcz
+signature ed25519 1tlZHVKm5szq34mJ4eXWiToun4ZxG07ytBhze4X6hCMaAwY2BipvNgYAb2Y0D76OM65RoE8p1mwSnfarLPi4Cw==
