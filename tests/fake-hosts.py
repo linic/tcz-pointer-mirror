@@ -22,9 +22,11 @@ for an IP address (the host tests: http://127.0.0.1:PORT/github.test/...).
                  to the same path with the newest TAG, as GitHub does
   assets.test    serves those files, with Range support (resume)
   gitlab.test    /GROUP/PROJECT/-/releases/TAG/downloads/FILE, a
-                 release link: 302 to /-/uploads/..., which serves
-                 ROOT/gitlab-releases/GROUP/PROJECT/TAG/FILE, the way
-                 GitLab redirects a link to its upload;
+                 release link: 302 to /-/project/1/uploads/ID/FILE,
+                 which serves ROOT/gitlab-releases/GROUP/PROJECT/TAG/FILE,
+                 the way GitLab redirects a link to its upload. ID is 32
+                 hexadecimal digits, another one when the file changes:
+                 GitLab's are random, one per upload;
                  /GROUP/PROJECT/-/releases/permalink/latest/downloads/FILE
                  answers 302 to the newest TAG's link, as GitLab does; and
                  /api/v4/projects/ID/packages/generic/PKG/VER/FILE,
@@ -46,16 +48,23 @@ Every request is appended to ROOT/requests.log as
   host method path range status
 so tests can check what was asked, in which order.
 
+ROOT/limit.HOST, "LEFT SECONDS", makes HOST answer LEFT more requests,
+then 429 with "Retry-After: SECONDS" until that time has passed since
+the first refusal, as GitLab.com does to an address without an
+account; the file is then removed.
+
 Only the standard library: python3 is all it needs.
 """
 
 import argparse
+import hashlib
 import html
 import os
 import re
 import secrets
 import ssl
 import threading
+import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -159,8 +168,31 @@ class Handler(BaseHTTPRequestHandler):
 
     # ------------------------------------------------------------ hosts
 
+    def limited(self):
+        """Answers 429 and returns True when ROOT/limit.HOST says so."""
+        path = os.path.join(self.server.root, "limit." + self.vhost)
+        with self.server.log_lock:
+            if self.vhost not in HOSTS or not os.path.isfile(path):
+                return False
+            with open(path) as f:
+                left, seconds = (int(x) for x in f.read().split())
+            if left > 0:
+                with open(path, "w") as f:
+                    f.write("%d %d\n" % (left - 1, seconds))
+                return False
+            lifts = self.server.lifts.setdefault(self.vhost, time.time() + seconds)
+            if time.time() >= lifts:
+                del self.server.lifts[self.vhost]
+                os.remove(path)
+                return False
+        self.send(429, b"Rate limit exceeded\n", {"Retry-After": str(seconds)},
+                  self.command == "HEAD")
+        return True
+
     def do_GET(self):
         self.split_host()
+        if self.limited():
+            return
         try:
             handler = {
                 "github.test": self.github,
@@ -240,9 +272,9 @@ class Handler(BaseHTTPRequestHandler):
         if path:
             return self.send_file(path)
         plain = urllib.parse.unquote(self.vpath.split("?")[0])
-        # /-/uploads/PROJECT.../TAG/FILE: where a release link leads.
-        if plain.startswith("/-/uploads/"):
-            return self.send_file(self.safe_join("gitlab-releases", plain[len("/-/uploads/"):]))
+        # /-/project/1/uploads/ID/FILE: where a release link leads.
+        if plain.startswith("/-/project/1/uploads/"):
+            return self.send_file(self.server.uploads.get(plain.split("/")[5], ""))
         # /PROJECT.../-/releases/TAG/downloads/FILE: a release link.
         if "/-/releases/" in plain:
             project, rest = plain.lstrip("/").split("/-/releases/", 1)
@@ -258,10 +290,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(302, b"", {"Location": location}, True)
             if len(parts) == 3 and parts[1] == "downloads":
                 tag, name = parts[0], parts[2]
-                if os.path.isfile(self.safe_join("gitlab-releases", project, tag, name)):
-                    location = "%s/-/uploads/%s/%s/%s" % (
-                        self.base("gitlab.test"), urllib.parse.quote(project), urllib.parse.quote(tag),
-                        urllib.parse.quote(name))
+                path = self.safe_join("gitlab-releases", project, tag, name)
+                if os.path.isfile(path):
+                    with open(path, "rb") as f:
+                        upload = hashlib.md5(path.encode() + f.read()).hexdigest()
+                    self.server.uploads[upload] = path
+                    location = "%s/-/project/1/uploads/%s/%s" % (
+                        self.base("gitlab.test"), upload, urllib.parse.quote(name))
                     return self.send(302, b"", {"Location": location}, True)
         self.not_found()
 
@@ -290,6 +325,8 @@ def serve(root, address, port, cert=None, key=None):
     server = ThreadingHTTPServer((address, port), Handler)
     server.root = os.path.abspath(root)
     server.log_lock = threading.Lock()
+    server.uploads = {}  # ID -> the file, once a release link led there
+    server.lifts = {}    # host -> when its limit lifts
     server.tls = bool(cert)
     if cert:
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)

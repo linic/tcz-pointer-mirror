@@ -167,6 +167,32 @@ verify_catches_corruption()
 }
 check "verify-site.sh notices a host serving a changed file" verify_catches_corruption
 
+# limit HOST LEFT SECONDS: after LEFT more requests, HOST answers 429
+# with "Retry-After: SECONDS", until that time has passed.
+limit() { echo "$2 $3" > "$FAKE/limit.$1"; }
+
+verify_waits()
+{
+  limit gitlab.test 0 2
+  "$REPO/tools/verify-site.sh" --quick "$SITE" > "$OUT/verify.wait" 2> "$OUT/verify.wait.err"
+  grep -q '^verify-site.sh: 127.0.0.1:[0-9]* answers 429, .* waiting until ' "$OUT/verify.wait.err"
+  if grep -q '^FAIL' "$OUT/verify.wait"; then return 1; fi
+}
+check "verify-site.sh: a host that answers 429 is waited for, not reported as broken" verify_waits
+
+verify_reports_the_status()
+{
+  cp "$SITE/greet.tcz.pointer" "$OUT/greet.pointer.v"
+  sed "s|^url .*gitlab.test.*|url $WEB/broken.test/status/503/x|" "$OUT/greet.pointer.v" > "$SITE/greet.tcz.pointer"
+  status=0
+  ASK_PAUSE=1 "$REPO/tools/verify-site.sh" --quick "$SITE" > "$OUT/verify.503" 2> "$OUT/verify.503.err" || status=$?
+  cp "$OUT/greet.pointer.v" "$SITE/greet.tcz.pointer"
+  [ "$status" -eq 1 ]
+  [ "$(grep -c 'the server answered 503: trying again in 1 s' "$OUT/verify.503.err")" -eq 2 ]
+  grep -q '^FAIL greet.tcz .* (the server answered 503)$' "$OUT/verify.503"
+}
+check "verify-site.sh: a host that answers 503 is asked three times, saying so, then reported" verify_reports_the_status
+
 verify_checks_target_and_md5()
 {
   cp "$SITE/greet.tcz.pointer" "$OUT/greet.pointer.v"
@@ -897,16 +923,124 @@ all_copies_down()
 }
 check "every copy down, or another mirror up: stops, nothing from the fallback" all_copies_down
 
+# asked HOST MARK: what HOST answered since MARK, "status path" a line.
+asked() { requests_since "$2" | awk -v h="$1" '$1 == h { print $5, $3 }'; }
+
+scan_asks_little()
+{
+  rm -rf "$OUT/scan/cache"
+  mark=$(requests_mark)
+  scan
+  # hello-tcz is on both hosts: its files come from GitHub, and GitLab
+  # is only asked for each tag's SHA256SUMS (a redirect, then the file).
+  asked gitlab.test "$mark" | grep '/linic/hello-tcz/' | sort > "$OUT/scan/asked"
+  diff - "$OUT/scan/asked" << EOF
+302 /linic/hello-tcz/-/releases/1/downloads/SHA256SUMS
+302 /linic/hello-tcz/-/releases/2/downloads/SHA256SUMS
+404 /linic/hello-tcz/-/releases/not-a-release/downloads/SHA256SUMS
+EOF
+}
+check "a release on both hosts: its files come from GitHub, GitLab is only asked for SHA256SUMS" scan_asks_little
+
 scan_again_same()
 {
   cp -R "$SCAN_SITE" "$OUT/scan/site-before"
   mark=$(requests_mark)
   scan
-  # No .tcz downloaded again: the cache has them.
-  if requests_since "$mark" | grep -q 'GET [^ ]*\.tcz - '; then return 1; fi
+  # Only SHA256SUMS is asked for again, and on GitLab that is one
+  # request a tag: the redirect says it's the file the cache has. (The
+  # release signed by another key is read again: nothing of it is kept
+  # but its SHA256SUMS.)
+  asked gitlab.test "$mark" | grep -v '/someone/\|/uploads/' | sort > "$OUT/scan/asked"
+  diff - "$OUT/scan/asked" << EOF
+302 /linic/hello-tcz/-/releases/1/downloads/SHA256SUMS
+302 /linic/hello-tcz/-/releases/2/downloads/SHA256SUMS
+302 /linic/old-tcz/-/releases/0.9/downloads/SHA256SUMS
+404 /linic/hello-tcz/-/releases/not-a-release/downloads/SHA256SUMS
+EOF
+  asked github.test "$mark" | sort > "$OUT/scan/asked"
+  diff - "$OUT/scan/asked" << EOF
+302 /linic/hello-tcz/releases/download/1/SHA256SUMS
+302 /linic/hello-tcz/releases/download/2/SHA256SUMS
+EOF
   diff -r "$OUT/scan/site-before" "$SCAN_SITE"
 }
-check "scanning again: the .tcz files come from the cache, and the trees are the same bytes" scan_again_same
+check "scanning again: only each SHA256SUMS is asked for, and the trees are the same bytes" scan_again_same
+
+scan_waits()
+{
+  # GitLab takes two requests, then refuses for three seconds.
+  limit gitlab.test 2 3
+  ASK_REMIND=1 scan
+  [ "$(grep -c 'answers 429, too many requests from this address: waiting until .* (1 min), as it asks' "$OUT/scan.log")" -eq 1 ]
+  grep -q 'still waiting for 127.0.0.1' "$OUT/scan.log"
+  grep -q 'asking 127.0.0.1:[0-9]* again' "$OUT/scan.log"
+  [ ! -e "$FAKE/limit.gitlab.test" ]
+  diff -r "$OUT/scan/site-before" "$SCAN_SITE"
+}
+check "a host that answers 429: the scan says until when it waits, then finishes with the same bytes" scan_waits
+
+scan_interrupted()
+{
+  # Stopped while it waits: no work folder left, the site as it was.
+  limit gitlab.test 0 60
+  mkdir -p "$OUT/scan/tmp"
+  cd "$OUT/scan/cwd"
+  TMPDIR=$OUT/scan/tmp "$REPO/tools/scan.sh" --cache "$OUT/scan/cache" "$OUT/scan/repos" "$OUT/scan/publishers" \
+    "$OUT/scan/mirror.pem" "$SCAN_SITE" "$SUB" > "$OUT/scan.log" 2>&1 &
+  pid=$!
+  tries=0
+  until grep -q 'waiting until' "$OUT/scan.log"; do
+    tries=$((tries + 1))
+    [ "$tries" -lt 100 ] || return 1
+    sleep 0.1
+  done
+  [ -n "$(ls "$OUT/scan/tmp")" ]
+  # The scan's own sleep first: sh runs its trap once that ends.
+  kill -TERM "$pid"
+  pkill -P "$pid" sleep
+  status=0
+  wait "$pid" || status=$?
+  rm -f "$FAKE/limit.gitlab.test"
+  [ "$status" -eq 130 ]
+  [ -z "$(ls "$OUT/scan/tmp")" ]
+  diff -r "$OUT/scan/site-before" "$SCAN_SITE"
+}
+check "a scan stopped while it waits: its work folder is removed, the site stays as it was" scan_interrupted
+
+scan_cache_damaged()
+{
+  f=$OUT/scan/cache/$(sha "$OUT/work/src-2/hello.tcz")
+  printf 'X' | dd of="$f" bs=1 seek=100 conv=notrunc 2> /dev/null
+  scan
+  cmp "$f" "$OUT/work/src-2/hello.tcz"
+  diff -r "$OUT/scan/site-before" "$SCAN_SITE"
+}
+check "a damaged file in the cache is downloaded again" scan_cache_damaged
+
+scan_republished()
+{
+  # Release 2 published again under the same tag, with another
+  # hello.tcz: the cache must not hide it.
+  mv "$GLR/2" "$OUT/scan/gl2" && mv "$GHR/2" "$OUT/scan/gh2"
+  release "$GLR/2" "$GL" "$GH" 2 publisher@example.invalid "$SRC" hello.tcz
+  # On GitLab only: two files with one version.
+  cp -R "$OUT/scan/gh2" "$GHR/2"
+  one=0
+  scan || one=$?
+  cp "$OUT/scan.log" "$OUT/scan/one.log"
+  # On both hosts: the new file.
+  rm -rf "$GHR/2" && cp -R "$GLR/2" "$GHR/2"
+  both=0
+  scan || both=$?
+  cp "$T1/hello.tcz.pointer" "$OUT/scan/republished.pointer"
+  rm -rf "$GLR/2" "$GHR/2" && mv "$OUT/scan/gl2" "$GLR/2" && mv "$OUT/scan/gh2" "$GHR/2"
+  scan
+  [ "$one" -ne 0 ] && grep -q 'hello.tcz 2 for tinycore: two different files with one version' "$OUT/scan/one.log"
+  [ "$both" -eq 0 ] && grep -qx "sha256 $(sha "$SRC/hello.tcz")" "$OUT/scan/republished.pointer"
+  diff -r "$OUT/scan/site-before" "$SCAN_SITE"
+}
+check "a release published again under the same tag is noticed, on one host (the scan stops) or on both (the new file)" scan_republished
 
 scan_conflict()
 {

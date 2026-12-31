@@ -134,13 +134,25 @@ publish. The two clients are never in a tree, whoever publishes
 them. A release whose `SHA256SUMS` isn't signed by that key is
 skipped. For each extension and target the scan takes the highest
 version, merges the GitLab and GitHub copies of the same file into one
-pointer, and signs it. If two copies of one version differ, or a host
-serves a file that isn't the one `SHA256SUMS` lists, the scan stops
-and `site/` stays as it was.
+pointer, and signs it. If two copies of one version differ, or a file
+it downloads isn't the one `SHA256SUMS` lists, the scan stops and
+`site/` stays as it was.
+
+GitLab.com takes 60 requests an hour from an address without an
+account. The scan keeps what it downloads in `build/cache` and asks
+GitLab for one or two things a release. If a host refuses all the same,
+the scan says until when it waits, then goes on by itself:
+
+```
+scan.sh: gitlab.com answers 429, too many requests from this address: waiting until 11:30:35 (60 min), as it asks
+```
+
+Ctrl-C is safe then: the next scan starts from the cache. GitLab gives
+a full hour whenever it is asked, so trying again sooner can work.
 
 The pushes publish `site/` through `.gitlab-ci.yml` and the GitHub
 Pages workflow; neither holds a secret. Every day, a scheduled job
-downloads every link again and emails you if one stopped working.
+asks for every link again and emails you if one stopped working.
 `make help` lists the targets.
 
 Publishers make their releases with
@@ -203,7 +215,7 @@ repository, or `LAB_DIR=`):
 make video                          # build/video.mp4
 ```
 
-The last time: `make check` clean, 52 host checks and 16 QEMU checks
+The last time: `make check` clean, 59 host checks and 16 QEMU checks
 passed, `make test-real` 8 of 8, and `make video` passed every check
 of its guest, a video of about 6 minutes. What each test covers, and
 what isn't tested, is in [docs/TESTING.md](docs/TESTING.md).
@@ -225,6 +237,7 @@ tools/                    the mirror's side (Debian, POSIX sh)
   update-dbs.sh           info.lst, md5.db.gz, tags.db.gz, ... (reproducible)
   make-index-html.sh      each tree's page
   verify-site.sh          download every URL of every pointer, check it
+  ask.sh                  one request, for scan.sh and verify-site.sh: waits when a host says to
   keygen.sh               the mirror's Ed25519 key
   push.sh                 the branch to both projects (make push), checked on each
 site/                     what GitLab Pages and GitHub Pages serve: the trees, index.html

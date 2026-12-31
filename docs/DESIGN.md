@@ -400,9 +400,10 @@ Redundancy hides failures: if the GitHub copy disappears, users get
 the GitLab copy and nobody notices, until GitLab fails too.
 `tools/verify-site.sh` downloads every URL of every pointer and checks
 size and sha256 (`--quick` only checks the size from the headers). The
-GitHub workflow `verify.yml` runs it daily (a failed scheduled run
-emails you), and so can a GitLab pipeline schedule. Tested: it reports
-a host serving a modified file.
+GitHub workflow `verify.yml` runs it with `--quick` daily (a failed
+scheduled run emails you), and so can a GitLab pipeline schedule.
+Tested: it reports a host serving a modified file. A host that answers
+429 isn't broken: it is waited for (section 26).
 
 ## 17. Shell, like the rest
 
@@ -426,8 +427,8 @@ a bad CI image, to sign anything.
 The scan reads the hosts with what needs no account: `git ls-remote
 --tags` for the tags, and plain downloads of each release's files. So
 it needs no token, and runs the same in CI, should the mirror move
-there later. Downloads have much higher limits than the hosts' APIs,
-which allow 60 anonymous calls an hour on GitHub.
+there later. The cost is GitLab.com's limit on requests without an
+account, which section 26 lives with.
 
 The cost: nothing updates while the operator is away. A new release
 waits for the next scan, so the operator runs it after each release
@@ -443,18 +444,20 @@ the extension names it may publish (shell patterns), and the target of
 its releases made before pointers existed. For each tag, the scan
 fetches `SHA256SUMS` and `SHA256SUMS.sig`, and checks the signature
 with `gpgv` against that one key alone. Then every file it takes is
-checked against `SHA256SUMS`: the publisher's pointer, each `.tcz`
-(downloaded once, then kept in a cache by sha256), its `.md5.txt`,
-`.info`, `.list` and `.dep`.
+checked against `SHA256SUMS`: the publisher's pointer, each `.tcz`, its
+`.md5.txt`, `.info`, `.list` and `.dep`. Each is downloaded once, then
+kept in a cache by sha256 (section 26).
 
 - **A tag without `SHA256SUMS` isn't a release**, and is ignored.
 - **A release signed by another key is skipped**, with a warning
   (tested).
 - **A name the project may not publish is left out** (tested), so one
   publisher can't take another's extension name.
-- **A host serving a file that isn't the one `SHA256SUMS` lists stops
-  the scan** (tested): it's a broken or attacked host, which the
-  operator should see before publishing.
+- **A downloaded file that isn't the one `SHA256SUMS` lists stops the
+  scan** (tested): it's a broken or attacked host, which the operator
+  should see before publishing. The scan downloads one copy, GitHub's
+  when both hosts have the release; `make verify` downloads and checks
+  every host's.
 
 The cost: a project appears on the mirror only once the operator adds
 its line, and its key file is the operator's to get from the
@@ -515,9 +518,8 @@ The scan writes the new trees in a work folder, and only moves them
 into `site/` once every release has been read and every pointer
 signed. Any error stops it before that, so `site/` stays as it was
 (tested: a conflict and a corrupted host file each leave the site
-unchanged). A second scan of the same releases downloads no `.tcz` and
-writes the same bytes (tested), so `git diff site/` shows only real
-changes.
+unchanged). A second scan of the same releases writes the same bytes
+(tested), so `git diff site/` shows only real changes.
 
 ## 24. The client and the mirrors' keys never come from a pointer mirror on their own
 
@@ -579,6 +581,55 @@ official mirror would still be the better source in the long run,
 since its maintainers are a second party that neither of the
 mirror's accounts is.
 
+## 26. The scan asks for little, and says when it waits
+
+GitLab.com takes 60 requests an hour from an address without an account,
+release links included, then answers 429 with `Retry-After: 3600`
+([HOSTING.md](HOSTING.md) has the limits). A release of one extension is
+8 files to read, and each GitLab link is two requests, the link and the
+upload it redirects to: a handful of releases would use up the hour. So
+the scan avoids asking GitLab for what it can know otherwise:
+
+- **Every file is cached by sha256.** `SHA256SUMS` is signed and names
+  each file's hash, so a file with that hash is the right one, whichever
+  host it came from and whenever. The cached file is hashed again when
+  it's used, so a damaged one is downloaded again (tested).
+- **GitHub's projects are read first.** The same release on both hosts
+  has the same files, so GitHub's copy fills the cache and GitLab isn't
+  asked for them (tested). The pointers still list the links in `repos`'
+  order.
+- **The signature is cached by the hash of the `SHA256SUMS` it signs**,
+  once `gpgv` accepted it. `gpgv` still runs at every scan, with the key
+  `publishers/` holds then.
+- **`SHA256SUMS` is asked for at every scan.** It could be cached by tag,
+  but then a release deleted, or published again under the same tag,
+  would go unnoticed, and both matter (20, 21). On GitLab one request is
+  enough: the link redirects to `.../uploads/ID/SHA256SUMS`, where ID is
+  32 random digits, one per upload. The same address is a file the cache
+  has; another address is a new file; 404 is a deleted release (all
+  three tested).
+
+That makes one request to GitLab for each release of each project, and
+two for a release the scan sees for the first time.
+
+When a host refuses all the same, `tools/ask.sh` prints until when it
+waits, a line every ten minutes, and goes on by itself (tested).
+`curl --retry` waits too, but with `--silent` it says nothing. The scan
+waits as long as the host asks and as often as needed, since stopping
+would only put the same wait on the operator. Stopping it by hand loses
+nothing: the cache keeps what came, the work folder is removed and
+`site/` hasn't changed (tested).
+
+The costs: every tag is asked about at every scan, old releases too, so
+past about 60 releases on GitLab a scan includes a wait. A token would
+raise the limit to thousands an hour, but it would be a secret for the
+scan to hold. And a release that is only on GitLab costs two requests a
+file, the first time.
+
+Tiny Core machines have the same limit, each for its own address.
+There a 429 is only a link that failed: `tcz-pointer-fetch` takes the
+next one, GitHub's (3).
+
 ## What protects against what
 
 | Problem | What handles it |
@@ -596,4 +647,5 @@ mirror's accounts is.
 | Two different files with one version | the scan stops (21) |
 | A wrong file published by you | `verify.d` checks (13), and only partly |
 | A file disappears from a host | the daily check (16); a deleted release rolls back (20) |
+| A host refuses because it was asked too much | the scan waits, and says so (26); a machine takes the next URL (3) |
 | Old signed pointers replayed | nothing yet (12) |

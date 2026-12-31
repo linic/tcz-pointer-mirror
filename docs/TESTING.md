@@ -38,6 +38,10 @@ apart by host name:
   the transfer.
 
 Downloads support range requests, so resuming is tested for real.
+GitLab's uploads have an address of their own that changes with the
+file, and a test can make a host refuse with 429 and `Retry-After`
+after some requests (`limit.HOST` in the fakes' folder), as GitLab.com
+does.
 Every request goes to `requests.log` (`host method path range
 status`), which the tests read to check what was asked, and in which
 order.
@@ -51,11 +55,12 @@ runs for real: `git ls-remote`, curl, `gpgv`, `openssl`.
 
 ## make test (tests/host/run.sh)
 
-52 checks. The index tools: copies in two hosts' folders, the
+59 checks. The index tools: copies in two hosts' folders, the
 pointer's shape and URL order, the pointer's lines (target, sha256
 only, source; bad ones refused), the index files, writing twice
 changes no byte, `verify-site.sh` (noticing a modified file, a pointer
-with no target and a file that doesn't match its `.md5.txt`),
+with no target, a file that doesn't match its `.md5.txt` and a host
+answering 503; waiting for one that answers 429),
 reproducible databases, signatures with `make-pointer.sh --sign`, and
 `index.html`.
 
@@ -72,10 +77,19 @@ current directory, `tcz-pointer-fetch.tcz` in a release left out,
 pointer-mirrors list (hello 2 through the merged pointer, `big.tcz`
 only once the machine runs `tinycore-pentium2`), one copy of the
 mirror down and its other copy used, every copy down or another
-mirror up stopping, a second scan downloading nothing and writing the same bytes, two
-sha256 values for one version and a host serving a changed `.tcz` each
-stopping the scan with the site unchanged, a deleted release rolling
-back, and a tree no release offers any more going away.
+mirror up stopping, two sha256 values for one version and a host
+serving a changed `.tcz` each stopping the scan with the site
+unchanged, a deleted release rolling back, and a tree no release offers
+any more going away.
+
+What the scan asks for: a release on both hosts read from GitHub, with
+GitLab asked only for `SHA256SUMS`; a second scan asking for each
+`SHA256SUMS` alone, once on GitLab, and writing the same bytes; a
+damaged file in the cache downloaded again; a release published again
+under the same tag noticed, on one host or both. And a host that
+answers 429: the scan says until when it waits, finishes with the same
+bytes, and when it's stopped while waiting leaves no work folder and
+the site as it was.
 
 The front page: each client's commands from GitLab and from GitHub,
 each checked against the other host's md5, and the trees; those

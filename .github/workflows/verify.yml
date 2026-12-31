@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # SPDX-FileCopyrightText: 2026 linic <linic@hotmail.ca>
 
-# Downloads every URL of every pointer once a day and checks size and
-# sha256 (tools/verify-site.sh). Pointers list several hosts so that
-# users don't notice when one fails; this job is how you notice. A
-# failed scheduled run sends you an email.
+# Asks for every URL of every pointer once a day and checks the size it
+# announces (tools/verify-site.sh --quick). Pointers list several hosts
+# so that users don't notice when one fails; this job is how you
+# notice. A failed scheduled run sends you an email.
 name: Verify hosts
 
 on:

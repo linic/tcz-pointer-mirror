@@ -21,12 +21,20 @@
 # Relative URLs (a .tcz kept in the index) are checked as files in
 # SITE_TCZ_DIR.
 #
-# Prints one line per URL, and exits with 1 if anything is wrong.
+# Prints one line per URL, and exits with 1 if anything is wrong. A host
+# that refuses because it was asked too much isn't wrong: it says so and
+# waits (tools/ask.sh).
 #
 # usage: tools/verify-site.sh [--quick] SITE_TCZ_DIR
 ##################################################################
 
 set -eu
+
+# Three tries for each URL: a report shouldn't take long on a host
+# that is down.
+ASK_TRIES=${ASK_TRIES:-3}
+# shellcheck source=tools/ask.sh
+. "$(dirname "$0")/ask.sh"
 
 quick=
 if [ "${1:-}" = --quick ]; then
@@ -38,6 +46,8 @@ site=$1
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+# sh doesn't run the EXIT trap when Ctrl-C ends it: exit does.
+trap 'exit 130' INT TERM
 bad=0
 checked=0
 
@@ -101,22 +111,18 @@ for pointer in "$site"/*.tcz.pointer; do
         continue
         ;;
     esac
-    if [ -n "$quick" ]; then
-      # -I: headers only, -L: follow redirects; the last Content-Length
-      # is the file's.
-      length=$(curl -fsSIL --retry 2 "$url" 2> /dev/null \
-        | tr -d '\r' | sed -n 's/^[Cc]ontent-[Ll]ength: *//p' | tail -n 1) || length=
-      if [ -z "$length" ]; then
-        fail "$name $url (no answer)"
-      elif [ "$length" != "$p_size" ]; then
-        fail "$name $url (Content-Length $length, expected $p_size)"
-      else
-        echo "ok   $name $url (Content-Length)"
-      fi
-    elif curl -fsSL --retry 2 -o "$tmp/blob" "$url" 2> "$tmp/err"; then
+    # --location: after redirects, the last answer is the file's.
+    # --head: its headers only.
+    if ! ask "$tmp/blob" "$url" --location ${quick:+--head}; then
+      fail "$name $url ($ask_error)"
+    elif [ "$ask_code" != 200 ]; then
+      fail "$name $url (the server answered $ask_code)"
+    elif [ -z "$quick" ]; then
       check_file "$tmp/blob" "$p_size" "$p_sha256" "$name $url" "$want_md5"
+    elif [ "$ask_length" != "$p_size" ]; then
+      fail "$name $url (Content-Length ${ask_length:-missing}, expected $p_size)"
     else
-      fail "$name $url ($(tail -n 1 "$tmp/err"))"
+      echo "ok   $name $url (Content-Length)"
     fi
   done < "$tmp/urls"
 done

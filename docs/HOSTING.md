@@ -42,9 +42,24 @@ uploads; check it before publishing a lot of data there.
 
 **GitLab Pages**: 1 GB per site ([GitLab.com settings](https://docs.gitlab.com/user/gitlab_com/)).
 
-**The hosts' APIs**: anonymous calls are rate-limited (60 an hour on
-GitHub). The scan uses none: `git ls-remote` and plain downloads,
-which have much higher limits.
+**Requests without an account**: GitLab.com takes 60 an hour from an IP
+address ([rate limits](https://docs.gitlab.com/user/gitlab_com/rate_limits/)).
+Release links count; git over https doesn't. Then it answers 429, with
+`Retry-After: 3600` whenever it is asked, not a countdown. What asks it
+for something:
+
+| Command | Requests to gitlab.com |
+|---|---|
+| `make scan` | 1 for each release, 2 for one it hasn't seen (DESIGN.md, 26) |
+| `make verify-quick`, `make publish-site` | 2 for each GitLab link in the pointers |
+| `make verify` | the same, with the downloads |
+
+They wait when they're refused, and say until when. The address is
+shared by everyone behind the same router, and in CI by everyone on the
+same runner, so the 60 may already be spent.
+
+GitHub's API takes 60 an hour too, but nothing here uses it: `git
+ls-remote` and release downloads aren't API calls.
 
 **Git LFS**, for comparison: a monthly storage and bandwidth quota,
 after which LFS stops serving files until the next month. That's the
