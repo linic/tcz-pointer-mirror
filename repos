@@ -34,3 +34,6 @@ github https://github.com/linic/soundcat-tcz linic.asc soundcat.tcz tinycore
 
 gitlab https://gitlab.com/linichotmailca/espeak-ng-tcz linic.asc espeak-ng.tcz tinycore
 github https://github.com/linic/espeak-ng-tcz linic.asc espeak-ng.tcz tinycore
+
+gitlab https://gitlab.com/linichotmailca/glibc_c_utf8-tcz linic.asc glibc_c_utf8.tcz tinycore
+github https://github.com/linic/glibc_c_utf8-tcz linic.asc glibc_c_utf8.tcz tinycore

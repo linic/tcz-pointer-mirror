@@ -1,0 +1,9 @@
+version tcz-pointer/1
+name glibc_c_utf8.tcz
+target tinycore
+size 65536
+sha256 cb74803a472fa6629c1ad8c0de1616afae32829fecc163c2d504c0b4a5be869f
+source https://gitlab.com/linichotmailca/glibc_c_utf8-tcz/-/releases/2.42
+url https://gitlab.com/linichotmailca/glibc_c_utf8-tcz/-/releases/2.42/downloads/glibc_c_utf8.tcz
+url https://github.com/linic/glibc_c_utf8-tcz/releases/download/2.42/glibc_c_utf8.tcz
+signature ed25519 7dgNA91rhtf3voUykxiOdZszJZecxz/eX1N1O/UcROatn2cUC8Lp9m/IyGyty3SNxpX1x2z9yLy3gvT5lTVHAg==

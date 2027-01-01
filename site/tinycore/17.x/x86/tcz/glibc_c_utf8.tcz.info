@@ -1,0 +1,31 @@
+Title:          glibc_c_utf8.tcz
+Description:    the C.UTF-8 locale, compiled: UTF-8 without localedef
+Version:        2.42
+Author:         the GNU C Library's authors
+Original-site:  https://www.gnu.org/software/libc/
+Copying-policy: LGPL-2.1-or-later
+Size:           64K
+Extension_by:   linic@hotmail.ca
+Tags:           glibc locale utf-8 utf8 accents
+Comments:       /usr/lib/locale/C.utf8, for programs that need a UTF-8
+                locale to read, write or show accents, or to start
+                (tmux). Tiny Core's core has only the C locale, whose
+                character set is ASCII.
+                For one program:  LC_ALL=C.UTF-8 PROGRAM
+                For everything:   the boot code lang=C.UTF-8
+                ----------
+                C.UTF-8 is the C locale with UTF-8: messages in
+                English, letters sorted by their code. For another
+                language's, getlocale.tcz makes locales on the
+                machine.
+                ----------
+                Made by glibc 2.42's localedef (glibc_apps.tcz) from
+                glibc_i18n_locale.tcz's files, for glibc 2.42, the one
+                in Tiny Core 17.x. localedef needs 53 MB of RAM for
+                it, too much for some of the machines that need the
+                locale; the result is 412 KB.
+                ----------
+                Built using the method described here:
+                  https://gitlab.com/linichotmailca/glibc_c_utf8-tcz
+Change-log:     2026/12/27 First version, 2.42
+Current:        2026/12/27 First version, 2.42
