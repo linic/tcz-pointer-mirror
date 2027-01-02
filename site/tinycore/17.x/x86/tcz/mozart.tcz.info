@@ -1,10 +1,10 @@
 Title:          mozart.tcz
 Description:    Mozart's scores, played with timidity
-Version:        0.12.0
+Version:        0.15.0
 Author:         Wolfgang Amadeus Mozart
 Original-site:  https://gitlab.com/linichotmailca/mozart-tcz
 Copying-policy: GPL-2.0-or-later (the music: public domain)
-Size:           156K
+Size:           212K
 Extension_by:   linic@hotmail.ca
 Tags:           music mozart score midi timidity lilypond
 Comments:       mozart              list the scores
@@ -14,12 +14,12 @@ Comments:       mozart              list the scores
                                     write its sound to a file
                 mozart about SCORE  where it comes from
                 ----------
-                So far: three piano sonatas, whole. K. 330 in C major.
+                So far: four piano sonatas, whole. K. 330 in C major.
                 K. 331 in A major: the Andante and its six variations,
                 the Menuetto and Trio, and Alla Turca (the Turkish
-                march). K. 332 in F major. And the Adagio for glass
-                harmonica, K. 356. Read from Mozart's own manuscripts
-                and from the first edition.
+                march). K. 332 in F major. K. 333 in B-flat major. And
+                the Adagio for glass harmonica, K. 356. Read from
+                Mozart's own manuscripts and from the first editions.
                 ----------
                 For sound, load alsa.tcz too (the kernel's sound
                 drivers) and unmute Master and PCM with
@@ -43,4 +43,7 @@ Change-log:     2026/12/27 First version, 0.1.0
                 2026/12/29 Added K. 332's first movement; 0.9.0 -> 0.10.0
                 2026/12/29 Added K. 332's finale, Allegro assai; 0.10.0 -> 0.11.0
                 2026/12/31 mozart play and wav take a whole sonata, as in k331; 0.11.0 -> 0.12.0
-Current:        2026/12/31 mozart play and wav take a whole sonata, as in k331; 0.11.0 -> 0.12.0
+                2027/01/01 Added K. 333's first movement, Allegro; 0.12.0 -> 0.13.0
+                2027/01/01 Added K. 333's slow movement, Andante cantabile; 0.13.0 -> 0.14.0
+                2027/01/01 Added K. 333's finale, Allegretto grazioso; 0.14.0 -> 0.15.0
+Current:        2027/01/01 Added K. 333's finale, Allegretto grazioso; 0.14.0 -> 0.15.0

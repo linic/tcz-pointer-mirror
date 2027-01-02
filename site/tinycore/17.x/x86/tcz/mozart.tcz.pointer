@@ -1,9 +1,9 @@
 version tcz-pointer/1
 name mozart.tcz
 target tinycore
-size 159744
-sha256 11f2122ad7c8541ca695939e1e66250d39f2dafac2a9a77e2f758b1bc1636440
-source https://gitlab.com/linichotmailca/mozart-tcz/-/releases/0.12.0
-url https://gitlab.com/linichotmailca/mozart-tcz/-/releases/0.12.0/downloads/mozart.tcz
-url https://github.com/linic/mozart-tcz/releases/download/0.12.0/mozart.tcz
-signature ed25519 cuLO5Cty6d2AhbMBo27mXn1UmRewugoOS0C4kSBSYfRXQcyaE0J9aSXFrTmbpv2UaShWwxOpUh/xDr8AUhovBQ==
+size 217088
+sha256 84743af8687bbae1b02390710df4b9b2fa8539efe1e8045e0bc5d69ccae2bf0b
+source https://gitlab.com/linichotmailca/mozart-tcz/-/releases/0.15.0
+url https://gitlab.com/linichotmailca/mozart-tcz/-/releases/0.15.0/downloads/mozart.tcz
+url https://github.com/linic/mozart-tcz/releases/download/0.15.0/mozart.tcz
+signature ed25519 XxUQ5Yb6fK9KiSUu3SrJAOT1oS64LBor738lZZEWfM0WX88giaLNjZxNLgeAjewnC6GRmt0LAnJ+/EWpyDH4Cw==

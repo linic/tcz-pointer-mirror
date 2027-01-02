@@ -1,0 +1,9 @@
+version tcz-pointer/1
+name Xvesa.tcz
+target tinycore
+size 380928
+sha256 45e39ffe546a7674c131453f8755d3b9f3f82be2623c4119218b166ab73f2014
+source https://gitlab.com/linichotmailca/xvesa-tcz/-/releases/1.3
+url https://gitlab.com/linichotmailca/xvesa-tcz/-/releases/1.3/downloads/Xvesa.tcz
+url https://github.com/linic/xvesa-tcz/releases/download/1.3/Xvesa.tcz
+signature ed25519 EA6jQuEnM2l2eqeP30Z8gftnDkzSl0oKjXkts1dLihPqZB//bAepHtQj67dumV68BUPrQAqYUQxVCHlBpedvBw==

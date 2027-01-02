@@ -37,3 +37,6 @@ github https://github.com/linic/espeak-ng-tcz linic.asc espeak-ng.tcz tinycore
 
 gitlab https://gitlab.com/linichotmailca/glibc_c_utf8-tcz linic.asc glibc_c_utf8.tcz tinycore
 github https://github.com/linic/glibc_c_utf8-tcz linic.asc glibc_c_utf8.tcz tinycore
+
+gitlab https://gitlab.com/linichotmailca/xvesa-tcz linic.asc Xvesa.tcz,Xfbdev.tcz tinycore
+github https://github.com/linic/xvesa-tcz linic.asc Xvesa.tcz,Xfbdev.tcz tinycore

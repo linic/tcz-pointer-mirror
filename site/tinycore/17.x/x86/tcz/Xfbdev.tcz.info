@@ -1,0 +1,22 @@
+Title:          Xfbdev.tcz
+Description:    TinyX Xfbdev with fast copies (replaces 17.x's Xfbdev.tcz)
+Version:        1.3
+Author:         various
+Original-site:  https://github.com/tinycorelinux/tinyx
+Copying-policy: GPL-3.0
+Size:           364K
+Extension_by:   Curaga juanito linic@hotmail.ca
+Tags:           Xfbdev tinycore X server framebuffer fast
+Comments:       Replaces Xfbdev.tcz 1.3 from Tiny Core 17.x: made
+                from tinyx's newest source, and faster at copying. Games
+                that send whole pictures, windows that move, text that
+                scrolls and screenshots gain from it.
+                It needs a framebuffer console: a boot code like vga=788.
+                Only one Xfbdev may be installed at once.
+                Not on Tiny Core's mirror: tce-update would swap it
+                back for the official one.
+                ----------
+                Built using the method described here:
+                  https://gitlab.com/linichotmailca/xvesa-tcz
+Change-log:     2027/01/01 First version: tinyx 1.3 with fast copies, 1.3
+Current:        2027/01/01 First version: tinyx 1.3 with fast copies, 1.3
