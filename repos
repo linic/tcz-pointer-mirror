@@ -43,3 +43,9 @@ github https://github.com/linic/xvesa-tcz linic.asc Xvesa.tcz,Xfbdev.tcz tinycor
 
 gitlab https://gitlab.com/linichotmailca/scacchiaquattro-tcz linic.asc scacchiaquattro.tcz tinycore
 github https://github.com/linic/scacchiaquattro-tcz linic.asc scacchiaquattro.tcz tinycore
+
+gitlab https://gitlab.com/linichotmailca/aterm-tcz linic.asc aterm.tcz tinycore
+github https://github.com/linic/aterm-tcz linic.asc aterm.tcz tinycore
+
+gitlab https://gitlab.com/linichotmailca/island-desktop-cpp-tcz linic.asc island-desktop-cpp.tcz tinycore
+github https://github.com/linic/island-desktop-cpp-tcz linic.asc island-desktop-cpp.tcz tinycore

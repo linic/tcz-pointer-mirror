@@ -1,0 +1,9 @@
+version tcz-pointer/1
+name aterm.tcz
+target tinycore
+size 69632
+sha256 04faa5814fe6ce8eeea0b77fdef7f42a3213dce6e1edf8ae99190633cbc6de9a
+source https://gitlab.com/linichotmailca/aterm-tcz/-/releases/1.0.1
+url https://gitlab.com/linichotmailca/aterm-tcz/-/releases/1.0.1/downloads/aterm.tcz
+url https://github.com/linic/aterm-tcz/releases/download/1.0.1/aterm.tcz
+signature ed25519 wUMCzGRu6ETEVWkYLopseewTKS4mooThXZXPkmuBaV6uz7BiCirYhKyI4PVFziWJs0Lx81phoi4TAVdf6+fvAg==

@@ -1,0 +1,45 @@
+Title:          island-desktop-cpp.tcz
+Description:    Tiny Core's FLTK desktop as a desktop of 2003: an island wallpaper, a blue bar
+Version:        0.1.0
+Author:         linic@hotmail.ca
+Original-site:  https://gitlab.com/linichotmailca/island-desktop-cpp-tcz
+Copying-policy: GPL-2.0-or-later
+Size:           64K
+Extension_by:   linic@hotmail.ca
+Tags:           desktop theme wallpaper taskbar flwm FLTK Xvesa Xfbdev retro island
+Comments:       When X starts, the desktop gets a wallpaper of a small
+                island with three palm trees in the top right, a
+                crystal-blue sea all around and a sailboat in the top
+                left, drawn low-polygon and flat-shaded like the game
+                1991, at the screen's size; and a blue bar along the
+                bottom of the screen, whose green "programs" button
+                opens flwm's menu (the one Alt-Tab opens: the windows,
+                then the programs), with a button for each open
+                window after it: a click brings the window up, or
+                iconizes it if it has the keyboard. The bar stays over
+                windows (not over a window that fills the screen),
+                maximized windows stop at it, FLTK's menus open above
+                it, and wbar's icons, if wbar is loaded, are lifted
+                above it. The windows' title-bar buttons are blue like
+                the bar, the close button red, their symbols white:
+                island-flwm, Tiny Core's flwm_topside with a patch,
+                runs in its place.
+                Auto-hide: right-click the bar, or island-desktop
+                --autohide yes; the bar then shows when the mouse
+                touches the bottom of the screen, and maximized
+                windows take the whole screen.
+                Only what Tiny Core's desktop loads already: Xprogs
+                and flwm_topside with fltk-1.3. Load an X server
+                first (Xvesa or Xfbdev). About 100 KB of programs.
+                The same desktop as island-desktop.tcz (Rust, FLTK
+                1.4): load one or the other, not both.
+                Programs: island-desktop (starts it all; run it again
+                to redraw), island-wallpaper (C), island-bar (C++),
+                island-flwm.
+                Compiled by Tiny Core's gcc and g++ 15.2.0, for an
+                i486, as Tiny Core asks; tested in QEMU on a 486.
+                ----------
+                Built using the method described here:
+                  https://gitlab.com/linichotmailca/island-desktop-cpp-tcz
+Change-log:     2026/12/24 First version, 0.1.0
+Current:        2026/12/24 First version, 0.1.0

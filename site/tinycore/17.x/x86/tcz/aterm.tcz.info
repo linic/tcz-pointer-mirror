@@ -1,0 +1,22 @@
+Title:          aterm.tcz
+Description:    aterm that always closes (replaces 17.x's aterm.tcz)
+Version:        1.0.1
+Author:         AfterStep
+Original-site:  http://www.afterstep.org/aterm.php
+Copying-policy: GPL v2
+Size:           68K
+Extension_by:   bmarkus linic@hotmail.ca
+Tags:           TERMINAL aterm X
+Comments:       Replaces aterm.tcz 1.0.1 from Tiny Core 17.x: the same
+                source, options and files. Tiny Core's sometimes stays
+                on the screen for good when its shell ends. This one
+                always closes.
+                Like Tiny Core's, it shows the letters of ISO-8859-1,
+                and no UTF-8.
+                Not on Tiny Core's mirror: tce-update would swap it
+                back for the official one.
+                ----------
+                Built using the method described here:
+                  https://gitlab.com/linichotmailca/aterm-tcz
+Change-log:     2027/01/02 First version: aterm 1.0.1 without its lock-up, 1.0.1
+Current:        2027/01/02 First version: aterm 1.0.1 without its lock-up, 1.0.1

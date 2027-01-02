@@ -1,0 +1,9 @@
+version tcz-pointer/1
+name island-desktop-cpp.tcz
+target tinycore
+size 65536
+sha256 943a41a7a2c92c95f1ff5469e5698c69f7c81a20e596f82181319fe1ba3b45c8
+source https://gitlab.com/linichotmailca/island-desktop-cpp-tcz/-/releases/0.1.0
+url https://gitlab.com/linichotmailca/island-desktop-cpp-tcz/-/releases/0.1.0/downloads/island-desktop-cpp.tcz
+url https://github.com/linic/island-desktop-cpp-tcz/releases/download/0.1.0/island-desktop-cpp.tcz
+signature ed25519 u3Pd5D9eum0DHXDAzQ4m2BkeeGgqXFe1SCthUUpM2qTLmtdaMMoNwte6rTIQM6BK2MUwWV/zL/9l7aSAiCYDBw==
