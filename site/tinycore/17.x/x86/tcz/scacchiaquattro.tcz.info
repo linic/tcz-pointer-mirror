@@ -1,0 +1,31 @@
+Title:          scacchiaquattro.tcz
+Description:    A chess set for two or four, moved with vim's keys
+Version:        0.1.0
+Author:         linic@hotmail.ca
+Original-site:  https://gitlab.com/linichotmailca/scacchiaquattro-tcz
+Copying-policy: GPL-2.0-or-later
+Size:           284K
+Extension_by:   linic@hotmail.ca
+Tags:           chess game board multiplayer lan vim x11
+Comments:       A chessboard drawn like a 1991 PC game: 14x14 for four
+                players, or 8x8 for two (--board 8). Like a real set,
+                it enforces no rule: turns, legal moves and who won
+                are up to the players.
+                x lifts a piece, h j k l and vim's other motions carry
+                it, p puts it down, u takes it back. :help shows the
+                rest, :tray the pieces taken.
+                ----------
+                With others on one local network, no internet needed:
+                one person types :listen, the others :join and that
+                person's address. Whoever has joined sees the table
+                and can move anything on it, or just watch. UDP port
+                14144, in the clear, with no password: for people in
+                the same room.
+                ----------
+                Needs an X server (Xvesa is enough) and no other
+                extension. Built for an i486 with rust-i486 1.100.1.
+                ----------
+                Built using the method described here:
+                  https://gitlab.com/linichotmailca/scacchiaquattro-tcz
+Change-log:     2026/12/27 First version, 0.1.0
+Current:        2026/12/27 First version, 0.1.0

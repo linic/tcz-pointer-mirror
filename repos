@@ -40,3 +40,6 @@ github https://github.com/linic/glibc_c_utf8-tcz linic.asc glibc_c_utf8.tcz tiny
 
 gitlab https://gitlab.com/linichotmailca/xvesa-tcz linic.asc Xvesa.tcz,Xfbdev.tcz tinycore
 github https://github.com/linic/xvesa-tcz linic.asc Xvesa.tcz,Xfbdev.tcz tinycore
+
+gitlab https://gitlab.com/linichotmailca/scacchiaquattro-tcz linic.asc scacchiaquattro.tcz tinycore
+github https://github.com/linic/scacchiaquattro-tcz linic.asc scacchiaquattro.tcz tinycore

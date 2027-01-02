@@ -1,0 +1,9 @@
+version tcz-pointer/1
+name scacchiaquattro.tcz
+target tinycore
+size 290816
+sha256 7de3bb25f67847fb77eb2688159bccdc23f5f8ae228fba589dd19908b1b462cb
+source https://gitlab.com/linichotmailca/scacchiaquattro-tcz/-/releases/0.1.0
+url https://gitlab.com/linichotmailca/scacchiaquattro-tcz/-/releases/0.1.0/downloads/scacchiaquattro.tcz
+url https://github.com/linic/scacchiaquattro-tcz/releases/download/0.1.0/scacchiaquattro.tcz
+signature ed25519 ZEeuFRBGrRegVYv4bpoAeSTXxnOXWUstk52bmqzvSm2FoOtUNdUaW2na9TUwH3Dcz1w4gS3VX/5aDhCRT05GAA==
